@@ -72,7 +72,7 @@ button.go{width:100%;margin-top:12px;min-height:56px;font-size:19px}
 .ps{list-style:none;margin:12px 0 0;padding:0}.bd{display:grid;gap:6px}
 .bd li{position:relative;display:flex;align-items:center;gap:7px;min-height:48px;background:var(--deep);border-radius:12px;padding:3px 12px 3px 10px;overflow:hidden;transition:transform .8s cubic-bezier(.4,0,.1,1)}
 .bd li>i{position:absolute;inset:0;background:#0e5c66;transform-origin:right;transition:transform .8s cubic-bezier(.4,0,.1,1)}.bd li>:not(i){position:relative}
-.bd li.me{outline:3px solid var(--sun);outline-offset:-3px}.bd li.off{opacity:.75}.bd .dw{width:29px}.nm{flex:1;min-width:0;line-height:1.3}.bd b{overflow-wrap:break-word}.rk{font:400 20px/1 Lalezar,sans-serif;width:20px;text-align:center}
+.bd li.me:after{content:"";position:absolute!important;inset:0;border:3px solid var(--sun);border-radius:12px;pointer-events:none}.bd li.off{opacity:.75}.bd .dw{width:29px}.nm{flex:1;min-width:0;line-height:1.3}.bd b{overflow-wrap:break-word}.rk{font:400 20px/1 Lalezar,sans-serif;width:20px;text-align:center}
 .ps .sc{font-weight:700;font-variant-numeric:tabular-nums}.pl{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;font-size:14px;white-space:pre;color:var(--sun)}.bd .sc,.up,.hot{flex:none;white-space:nowrap}.hot{font-size:12.500px;font-weight:700;background:var(--red);color:#1d0803;border-radius:20px;padding:1px 8px}.up{color:#7ff0ad;font-weight:700;font-size:14px}
 .win{text-align:center;background:var(--sun);color:var(--ink);border-radius:18px;padding:22px}.win .big{font-size:46px}.win .dw{width:110px;margin:0 auto 8px}
 .endh{font-size:clamp(34px,10vw,46px)!important}.champ{text-align:center;font-size:clamp(40px,13vw,62px);color:var(--sun);overflow-wrap:anywhere;margin:2px 0 0;animation:land .6s 2.5s cubic-bezier(.3,1.5,.5,1) both}
@@ -99,3 +99,4 @@ button.go{width:100%;margin-top:12px;min-height:56px;font-size:19px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pour{display:none}.steam path{opacity:.7}}
 
 .nx{position:sticky;bottom:10px;z-index:3;box-shadow:0 0 0 4px var(--wall)}[tabindex="-1"]:focus{outline:none}
+.how{list-style:arabic-indic;margin:8px 0 0;padding-inline-start:22px;line-height:1.8}.inst{background:none;color:#fff;box-shadow:inset 0 0 0 2px #ffffff99}

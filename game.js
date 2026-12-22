@@ -16,6 +16,18 @@ function wheelSVG(){
   const bulbs=Array.from({length:20},(_,i)=>`<circle cx="${P(i*18,188).split(' ')[0]}" cy="${P(i*18,188).split(' ')[1]}" r="4.5" fill="${i%2?'#fff':'#ffd43b'}"/>`).join('');
   return `<svg viewBox="0 0 400 412" role="img" aria-label="عجلة المجالات"><ellipse cx="200" cy="214" rx="198" ry="197" fill="#063f46"/><circle cx="200" cy="200" r="199" fill="#ff4a30"/>${bulbs}<g class="rot">${segs}</g><circle cx="200" cy="200" r="36" fill="#fff"/><circle cx="200" cy="200" r="30" fill="#ff4a30"/><text x="200" y="212" text-anchor="middle" font-size="32" font-family="Lalezar,Tahoma" fill="#fff">٨٤</text><path class="ptr" d="M184 0h32l-16 32z" fill="#fff" stroke="#063f46" stroke-width="4" stroke-linejoin="round"/></svg>`}
 
+// Installing as an app: Android and desktop browsers offer a prompt; iPhone only has the Share menu, so there we show the steps.
+let askInstall=null;const onInstall=new Set();
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();askInstall=e;onInstall.forEach(f=>f())});
+addEventListener('appinstalled',()=>{askInstall=null;onInstall.forEach(f=>f(true))});
+const isApp=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+function installBtn(){
+  if(isApp()||!document.querySelector('link[rel=manifest]'))return null;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),phone=ios||/Android/.test(navigator.userAgent);
+  const box=el('div',{}),how=el('ol',{className:'how',hidden:true},...(ios?['دوس زرار المشاركة في المتصفح (مربع طالع منه سهم).','انزل واختار «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).','دوس «إضافة»، والقهوة هتبقى جنب تطبيقاتك.']:['افتح قايمة المتصفح (التلات نقط).','اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».']).map(t=>el('li',{},t)));
+  const b=el('button',{type:'button',className:'inst go','aria-expanded':'false',on:async()=>{if(askInstall){const p=askInstall;askInstall=null;p.prompt();const c=await p.userChoice.catch(()=>null);if(c?.outcome==='accepted')box.hidden=true;return}how.hidden=!how.hidden;b.setAttribute('aria-expanded',String(!how.hidden))}},'نزّلها تطبيق على موبايلك');
+  const f=done=>{box.hidden=!!done||!(phone||askInstall)};onInstall.clear();onInstall.add(f);f();box.append(b,how);return box}
+
 function startGame(root,{questions,online,test}){
   const show=(...k)=>root.replaceChildren(...k.filter(x=>x!=null&&x!==''));
   let S=null,H=null,net=null,me=store.get('me',null),code=null,isHost=false,solo=false,shown='',qStart=0,mine=null,raf=0,hostSeen=0,ticker=0;
@@ -138,7 +150,7 @@ function startGame(root,{questions,online,test}){
         el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rounds'},'عدد الأسئلة'),rounds),
           online?el('button',{className:m?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
         online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null,
-        el('button',{className:'alt',on:go(()=>{solo=true;host()})},'العب لوحدك تدريب')))}
+        el('button',{className:'alt',on:go(()=>{solo=true;host()})},'العب لوحدك تدريب')),installBtn())}
 
   const ranked=k=>[...S.ps].map((p,i)=>[p,i]).sort((a,b)=>k(b[0])-k(a[0])||a[1]-b[1]).map(x=>x[0]);
   const rankOf=p=>1+S.ps.filter(x=>x.sc>p.sc).length;
