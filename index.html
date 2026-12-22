@@ -6,10 +6,10 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="قهوة ٨٤"><meta name="application-name" content="قهوة ٨٤">
 <link rel="preload" href="lalezar-ar.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="game.css?v=6"></head><body><main id="game"><p class="msg">بنجهّز القهوة…</p></main>
-<script src="mqtt.min.js?v=6"></script><script src="art.js?v=6"></script><script src="game.js?v=6"></script>
+<link rel="stylesheet" href="game.css?v=7"></head><body><main id="game"><p class="msg">بنجهّز القهوة…</p></main>
+<script src="mqtt.min.js?v=7"></script><script src="art.js?v=7"></script><script src="game.js?v=7"></script>
 <script>{
 const t=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('ws'):null,root=document.getElementById('game');
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
-fetch('questions.json?v=6').then(r=>r.json()).then(q=>startGame(root,{questions:q,online:true,test:t})).catch(()=>{root.textContent='الأسئلة محمّلتش. اعمل تحديث للصفحة.'});
+fetch('questions.json?v=7').then(r=>r.json()).then(q=>startGame(root,{questions:q,online:true,test:t})).catch(()=>{root.textContent='الأسئلة محمّلتش. اعمل تحديث للصفحة.'});
 }</script></body></html>

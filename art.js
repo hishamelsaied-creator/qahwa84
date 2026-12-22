@@ -1,17 +1,9 @@
 // قهوة ٨٤ — every drawing, sound and particle in the game. All original, drawn in code.
-const DRINKS=[['شاي كشري','a','#9c2f12','mint'],['قهوة مظبوط','d','#43200f','foam'],['شاي بلبن','b','#d39a62',''],['سحلب','b','#f3e2c2','nuts'],['كركديه','c','#b0123b','ice'],['عصير قصب','c','#b7cc45','foam'],['ليمون بنعناع','c','#dbe768','mint'],['مانجا','c','#ffa51f',''],['فراولة','c','#ff5f7d','ice'],['ينسون','a','#e5bd45',''],['قرفة بالمكسرات','b','#b5622b','nuts'],['سوبيا','c','#fff6e6',''],['تمر هندي','c','#6e2c16','ice'],['حاجة ساقعة','e','#ff7a1a',''],['نسكافيه','b','#a9744a','foam']];
-let _u=0;
-// lv = how full (0-1); mood = ok | sad | off | wow
-function drink(i,{lv=1,mood='ok',cls='',steam=true}={}){
-  const[n,sh,c,g]=DRINKS[i]||DRINKS[0],u='g'+(++_u),
-  B={a:['M27 28H73L67 103Q66 109 60 109H40Q34 109 33 103Z',34,107],b:['M24 38H70V98Q70 109 59 109H35Q24 109 24 98Z',44,107],c:['M29 14H71L65 104Q64 110 58 110H42Q36 110 35 104Z',24,108],d:['M22 50H72Q72 84 58 96H36Q22 84 22 50Z',56,96],e:['M42 6H58V26Q70 36 70 52V102Q70 110 62 110H38Q30 110 30 102V52Q30 36 42 26Z',30,108]}[sh],
-  [body,t,b]=B,h=b-t,hot='abd'.includes(sh),fy=sh==='d'?70:sh==='e'?74:76,cx=sh==='b'||sh==='d'?47:50,
-  dark=['#43200f','#6e2c16','#9c2f12','#b0123b'].includes(c),ink=dark?'#fff':'#08262a',
-  eye=mood==='off'?`<path d="M${cx-12} ${fy}q4 4 8 0M${cx+4} ${fy}q4 4 8 0" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`:`<g class="eyes"><circle cx="${cx-8}" cy="${fy}" r="${mood==='wow'?4.2:3.3}" fill="${ink}"/><circle cx="${cx+8}" cy="${fy}" r="${mood==='wow'?4.2:3.3}" fill="${ink}"/></g>`,
-  mouth=mood==='sad'?`M${cx-6} ${fy+12}q6-6 12 0`:mood==='off'?`M${cx-3} ${fy+9}h6`:mood==='wow'?`M${cx-7} ${fy+7}q7 13 14 0z`:`M${cx-6} ${fy+7}q6 6 12 0`,
-  leaf=(x,y,r)=>`<path d="M${x} ${y}q-9-9 0-17q9 8 0 17z" fill="#2fa35b" transform="rotate(${r} ${x} ${y})"/>`,
-  top=g==='foam'?`<rect x="0" y="${t}" width="100" height="8" fill="#fff" opacity=".55"/>`:g==='nuts'?[32,41,50,59].map((x,k)=>`<circle cx="${x}" cy="${t+4+k%2*4}" r="3.4" fill="#8a4b1d"/>`).join(''):g==='ice'?`<g fill="#fff" opacity=".45"><rect x="38" y="${t+4}" width="13" height="13" rx="3" transform="rotate(12 44 ${t+10})"/><rect x="52" y="${t+10}" width="12" height="12" rx="3" transform="rotate(-14 58 ${t+16})"/></g>`:'';
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="dk ${cls} m-${mood}" viewBox="0 0 100 120" aria-hidden="true"><clipPath id="${u}"><path d="${body}"/></clipPath>${sh==='d'?'<ellipse cx="50" cy="104" rx="42" ry="9" fill="#fff"/><ellipse cx="50" cy="102" rx="30" ry="5" fill="#cfe3e4"/>':''}${sh==='b'?'<path d="M69 52q22-2 20 18t-20 18" fill="none" stroke="#e9fbfb" stroke-width="6"/>':sh==='d'?'<path d="M70 56q18-2 15 11t-19 12" fill="none" stroke="#e9fbfb" stroke-width="5.5"/>':''}${sh==='c'||sh==='e'?`<path d="M${sh==='e'?52:57} ${sh==='e'?30:60}L${sh==='e'?56:67} ${sh==='e'?-8:-2}" stroke="#ff4a30" stroke-width="5.5" stroke-linecap="round" opacity=".95"/>`:''}<path d="${body}" fill="#fff" opacity=".28"/><g clip-path="url(#${u})"><g class="liq" style="transform:translateY(${((1-lv)*h).toFixed(1)}px)"><rect x="0" y="${t}" width="100" height="${h+12}" fill="${c}"/><path d="M0 ${t}q12-5 25 0t25 0t25 0t25 0v4H0z" fill="${c}"/>${top}</g><path d="M${sh==='e'?36:sh==='c'?38:33} ${t+12}v${h*.55}" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".38"/></g><path d="${body}" fill="none" stroke="#e9fbfb" stroke-width="4" stroke-linejoin="round"/>${g==='mint'?leaf(62,t-2,28)+leaf(68,t+2,62):''}${eye}<path d="${mouth}" fill="${mood==='wow'?ink:'none'}" stroke="${ink}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>${hot&&steam&&mood!=='off'?`<g class="steam" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M38 ${t-10}q-5-6 0-11t0-10"/><path d="M54 ${t-9}q-5-6 0-11t0-10"/></g>`:''}</svg>`}
+// Drinks are real photographs from Wikimedia Commons (authors and licences in credits.html); everything else is drawn in code.
+const DRINKS=['شاي كشري','قهوة مظبوط','شاي بلبن','سحلب','كركديه','عصير قصب','ليمون بنعناع','مانجا','فراولة','ينسون','قرفة','سوبيا','تمر هندي','حاجة ساقعة','نسكافيه'];
+const photo=i=>`d${i}.webp?v=7`;
+// mood = ok | sad | off | wow. No drink chosen yet shows an empty saucer with a question mark.
+const drink=(i,{mood='ok'}={})=>DRINKS[i]?`<img class="dk m-${mood}" src="${photo(i)}" alt="" width="280" height="280" draggable="false">`:'<span class="dk none" aria-hidden="true">؟</span>';
 
 const _shirt=(c,x='')=>`<path d="M22 10L8 18l5 13 7-3v27h24V28l7 3 5-13-14-8q-10 9-20 0z" fill="${c}" stroke="#08262a" stroke-width="2.5" stroke-linejoin="round"/>${x}`;
 const ICON={
@@ -32,21 +24,17 @@ const ICON={
 const icon=(k,c='')=>`<svg class="ic ${c}" viewBox="0 0 64 64" aria-hidden="true">${ICON[k]||''}</svg>`;
 
 function scene(){
-  const put=(i,x,y,s,m)=>`<g transform="translate(${x} ${y}) scale(${s})">${drink(i,{mood:m}).replace('<svg ','<svg width="100" height="120" overflow="visible" ')}</g>`;
+  const put=(i,x,y,r,d)=>`<g class="cup" style="animation-delay:${d}s"><circle cx="${x}" cy="${y}" r="${r+4}" fill="#fff"/><clipPath id="c${i}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><image href="${photo(i)}" x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" clip-path="url(#c${i})"/></g>`,steam=(x,y)=>`<path class="stm" d="M${x} ${y}q-7-9 0-18t0-18M${x+16} ${y}q-7-9 0-18t0-18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>`;
   const aw=Array.from({length:10},(_,i)=>`<path d="M${i*40} 0h40v34a20 16 0 0 1-40 0z" fill="${i%2?'#fff':'#ff4a30'}"/>`).join('');
   const tiles=Array.from({length:10},(_,i)=>`<path d="M${i*44-20} 300l14-20 14 20-14 20z" fill="#0b7a83"/>`).join('');
   const bulbs=Array.from({length:12},(_,i)=>`<circle class="blb" style="animation-delay:${i%2?-.6:0}s" cx="${92+i*19.6}" cy="${i%2?119:58}" r="3.6"/>`).join('');
-  return `<svg class="scene" viewBox="0 0 400 310" role="img" aria-label="قهوة بلدي عليها مشاريب"><rect width="400" height="282" fill="#0f8f98"/><path d="M0 150h400v132H0z" fill="#0b6a72"/><path d="M0 148h400v5H0z" fill="#ffd43b"/>
+  return `<svg class="scene" viewBox="0 0 400 310" role="img" aria-label="صينية عليها مشاريب القهوة"><rect width="400" height="282" fill="#0f8f98"/><path d="M0 150h400v132H0z" fill="#0b6a72"/><path d="M0 148h400v5H0z" fill="#ffd43b"/>
   <rect y="282" width="400" height="28" fill="#063f46"/>${tiles}
   <g class="lamp" style="transform-origin:44px 40px"><path d="M44 40v46" stroke="#063f46" stroke-width="3"/><path d="M26 104q0-20 18-20t18 20z" fill="#ffd43b"/><path d="M26 104h36l22 80H4z" fill="#ffd43b" opacity=".13"/></g>
   <g class="lamp b" style="transform-origin:356px 40px"><path d="M356 40v46" stroke="#063f46" stroke-width="3"/><path d="M338 104q0-20 18-20t18 20z" fill="#ffd43b"/><path d="M338 104h36l22 80h-80z" fill="#ffd43b" opacity=".13"/></g>
   <rect x="80" y="54" width="240" height="70" rx="12" fill="#063f46"/>${bulbs}<text x="200" y="104" text-anchor="middle" font-size="47" font-family="Lalezar,Tahoma" fill="#ffd43b">قهوة ٨٤</text>
-  <g transform="translate(8 168)"><path d="M26 0L38 14 52-2" fill="none" stroke="#063f46" stroke-width="3"/><rect y="13" width="78" height="56" rx="8" fill="#a75c25"/><rect x="6" y="19" width="52" height="43" rx="9" fill="#2f9e58"/><path d="M32 19v43" stroke="#fff" stroke-width="1.6" opacity=".7"/><circle cx="32" cy="40" r="8" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/><circle class="tvb" cx="14" cy="48" r="4" fill="#fff"/><circle cx="68" cy="28" r="4" fill="#ffd43b"/><circle cx="68" cy="42" r="4" fill="#ffd43b"/><path d="M12 69l-5 44M66 69l5 44" stroke="#063f46" stroke-width="5"/></g>
-  <path d="M96 236h292" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M96 243h292" stroke="#cfe3e4" stroke-width="4" stroke-linecap="round"/><path d="M242 248v34M206 284h72" stroke="#063f46" stroke-width="9" stroke-linecap="round"/>
-  ${put(0,104,147,.72,'ok')}${put(8,322,143,.74,'wow')}
-  <g transform="translate(262 196)"><path d="M0 34L10 6h44l10 28z" fill="#7a4517"/><path d="M4 32L13 9h16v23zM35 9h16l9 23H35z" fill="#f6d9a4"/><path d="M8 31l4-18 4 18M18 31l3-18 4 18M39 31l3-18 3 18M49 31l1-18 6 18" fill="#b3201a"/><circle cx="20" cy="26" r="3" fill="#fff"/><circle cx="46" cy="25" r="3" fill="#08262a"/></g>
-  ${put(1,182,158,.68,'ok')}
-  <g transform="translate(0 26)"><g class="kan"><path d="M150 124l44-12" stroke="#7a4517" stroke-width="7" stroke-linecap="round"/><path d="M190 104h36l-5 12 7 22q0 8-8 8h-24q-9 0-8-8l7-22z" fill="#d98a2b"/><path d="M190 104h36l-2 5h-32z" fill="#43200f"/></g></g><path class="pour" d="M218 172v24" stroke="#43200f" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="200" cy="270" rx="186" ry="20" fill="#d98a2b"/><ellipse cx="200" cy="265" rx="186" ry="20" fill="#ffc861"/><ellipse cx="200" cy="265" rx="166" ry="14" fill="#e8a63c"/>
+  ${put(8,52,218,36,-.4)}${put(7,348,218,36,-1.1)}${put(0,122,212,44,-.8)}${put(4,278,212,44,-.2)}${put(1,200,204,56,0)}${steam(192,160)}
   ${aw}</svg>`}
 
 // ---------- sound (made on the phone, nothing to download)

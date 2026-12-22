@@ -45,7 +45,7 @@ function startGame(root,{questions,online,test}){
     let up=false;const t=setTimeout(()=>{if(!up){cls.forEach(l=>l.end(true));no(new Error('net'))}},12000);
     cls.forEach(l=>{
       l.on('error',()=>{});
-      l.on('connect',()=>{l.subscribe(base+(host?'/p':'/s'),{qos:1});if(host)S&&l.publish(base+'/s',JSON.stringify(S),{qos:1,retain:true});else l.publish(base+'/p',JSON.stringify({t:'join',id:me.id,k:me.k,n:me.n,d:me.d}),{qos:1});
+      l.on('connect',()=>{l.subscribe(base+(host?'/p':'/s'),{qos:1});if(host)S&&l.publish(base+'/s',JSON.stringify(S),{qos:1,retain:true});else l.publish(base+'/p',JSON.stringify({t:'join',id:me.id,k:me.k,n:me.n}),{qos:1});
         if(!up){up=true;clearTimeout(t);ok({send:m=>pub('/p',m,{qos:1}),state:s=>pub('/s',s,{qos:1,retain:true}),end:()=>cls.forEach(x=>x.end(true))})}});
       l.on('message',(_,b)=>{let m;try{m=JSON.parse(b.toString())}catch{return}if(!host)onState(m);else if(m?.id!==me.id)onPlayer(m)})})
   })}
@@ -54,19 +54,22 @@ function startGame(root,{questions,online,test}){
   const stamp=()=>{S.el=S.ph==='q'?Date.now()-H.at:0};
   const push=()=>{S.v++;stamp();save();net?.state(S);draw()};
   const live=p=>solo||p.id===me.id||Date.now()-(H.seen[p.id]||0)<16000;
+  // One drink per person, first come first served. Whoever has not chosen by the start gets one that is left.
+  const freeDrink=()=>{const f=DRINKS.map((_,i)=>i).filter(i=>!S.ps.some(p=>p.d===i));return f[Math.floor(Math.random()*f.length)]??0};
   function onPlayer(m){
     if(!m||typeof m.id!=='string'||!/^[a-z0-9]{1,20}$/.test(m.id)||!H)return;
     if(m.id!==me.id){H.key||={};if(H.ban?.includes(m.id)||(Object.hasOwn(H.key,m.id)&&H.key[m.id]!==m.k)||(m.t!=='join'&&!Object.hasOwn(H.key,m.id)))return}
     const p=S.ps.find(x=>x.id===m.id);
     if(m.t==='join'){
-      const n=String(m.n||'').trim().slice(0,16);if(!n)return;const d=Number.isInteger(m.d)&&m.d>=0&&m.d<DRINKS.length?m.d:0;
+      const n=String(m.n||'').trim().slice(0,16);if(!n)return;
       H.seen[m.id]=Date.now();
-      if(p){if(p.n!==n||p.d!==d||p.off){p.n=n;p.d=d;p.off=0;push()}return}
+      if(p){if(p.n!==n||p.off){p.n=n;p.off=0;push()}return}
       if(S.ps.length>=MAX||S.ph==='end'||typeof m.k!=='string'||m.k.length>40)return;
-      H.key[m.id]=m.k;S.ps.push({id:m.id,n,d,sc:0,ok:0,...(S.round>1?{late:1}:{})});push();return}
+      H.key[m.id]=m.k;S.ps.push({id:m.id,n,d:S.ph==='lobby'?null:freeDrink(),sc:0,ok:0,...(S.round>1?{late:1}:{})});push();return}
     if(!p)return;H.seen[m.id]=Date.now();
     if(m.t==='f'){if(S.ph==='rev'&&H.q&&m.q===H.q.id){const f=store.get('flag',{});f[H.q.id]=H.q.q;store.set('flag',f)}return}
     if(m.t==='r'&&['rev','end'].includes(S.ph)&&Number.isInteger(m.e)&&m.e>=0&&m.e<5&&Date.now()-((H.rx||={})[m.id]||0)>1100){H.rx[m.id]=Date.now();S.rx={id:m.id,e:m.e,k:H.rxk=(H.rxk||0)+1};push();return}
+    if(m.t==='d'){if(S.ph==='lobby'&&Number.isInteger(m.d)&&DRINKS[m.d]&&!S.ps.some(x=>x.d===m.d)){p.d=m.d;push()}return}
     if(m.t==='spin'&&S.ph==='turn'&&S.ps[S.turn]?.id===m.id)spin();
     if(m.t==='a'&&S.ph==='q'&&m.r===S.round&&!H.ans[m.id]&&Number.isInteger(m.c)&&m.c>=0&&m.c<4){
       const real=Date.now()-H.at,ms=Math.min(T,Math.max(300,+m.ms||T,H.lax?0:real-4000));
@@ -91,6 +94,7 @@ function startGame(root,{questions,online,test}){
     S.rev={right:H.right,got};S.ph='rev';H.due=Date.now()+9500;push()}
   function next(){
     if(S.round>=S.rounds){S.ph='end';H.due=0;push();return}
+    if(!S.round)for(const p of S.ps)if(p.d==null)p.d=freeDrink();
     S.round++;let n=S.ps.length;do S.turn=(S.turn+1)%S.ps.length;while(--n>0&&!live(S.ps[S.turn]));
     S.ph='turn';H.due=Date.now()+20000;push()}
   function tick(){
@@ -101,7 +105,7 @@ function startGame(root,{questions,online,test}){
   async function host(resume){
     clearInterval(ticker);isHost=true;let err;if(!solo)show(el('p',{className:'msg'},'بنفتح الترابيزة…'));
     if(resume){code=resume.code;S=resume.S;H=resume.H;H.seen={};S.ps.forEach(p=>H.seen[p.id]=Date.now());if(S.ph==='q'){H.lax=true;H.due=Math.max(H.due,Date.now()+6000)}else if(H.due)H.due=Date.now()+4000}
-    else{S={v:0,m:Date.now(),ph:'lobby',ps:[{id:me.id,n:me.n,d:me.d||0,sc:0,ok:0}],turn:-1,round:0,rounds:+store.get('rounds',15),rot:0,dn:[]};H={seen:{},used:store.get('used',[]),groups:[],ans:{},due:0}}
+    else{S={v:0,m:Date.now(),ph:'lobby',ps:[{id:me.id,n:me.n,d:null,sc:0,ok:0}],turn:-1,round:0,rounds:+store.get('rounds',15),rot:0,dn:[]};H={seen:{},used:store.get('used',[]),groups:[],ans:{},due:0}}
     if(!solo){
       if(!resume)code=Array.from({length:5},()=>'2345679'[Math.floor(Math.random()*7)]).join('');
       try{net=await connect(code,true)}catch(e){err=e}}
@@ -113,7 +117,7 @@ function startGame(root,{questions,online,test}){
     code=c;isHost=false;show(el('p',{className:'msg'},'بندخلك الترابيزة…'));
     try{net=await connect(c,false)}catch{return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية.')}
     history.replaceState(null,'','#r'+c);awake();
-    ticker=setInterval(()=>{net.send({t:'join',id:me.id,k:me.k,n:me.n,d:me.d});if(S?.ph==='q'&&myAns?.r===S.round&&!S.dn.includes(me.id))net.send({id:me.id,k:me.k,...myAns});const w=root.querySelector('#lost');if(w)w.hidden=Date.now()-hostSeen<14000},5000);
+    ticker=setInterval(()=>{net.send({t:'join',id:me.id,k:me.k,n:me.n});if(S?.ph==='q'&&myAns?.r===S.round&&!S.dn.includes(me.id))net.send({id:me.id,k:me.k,...myAns});const w=root.querySelector('#lost');if(w)w.hidden=Date.now()-hostSeen<14000},5000);
     setTimeout(()=>{if(!S){leave();home('مفيش ترابيزة مفتوحة بالرقم ده. اتأكد منه من صاحب الترابيزة.',c)}},12000)}
   const act=m=>isHost?onPlayer({id:me.id,...m}):net.send({id:me.id,k:me.k,...m});
   function leave(){clearInterval(ticker);cancelAnimationFrame(raf);net?.end();net=null;S=H=null;isHost=solo=false;shown='';store.set('host',null);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
@@ -125,18 +129,19 @@ function startGame(root,{questions,online,test}){
   // Screen readers and keyboards follow the new screen instead of falling back to the top of the page.
   const focusOn=q=>{const e=root.querySelector(q);if(!e)return;if(e.tagName!=='BUTTON')e.tabIndex=-1;e.focus({preventScroll:true})};
   const later=(f,ms)=>timers.push(setTimeout(f,ms));
-  const html=(t,p,h)=>{const e=el(t,p);e.innerHTML=h;return e};
-  const dk=(p,o={})=>html('span',{className:'dw'},drink(p?.d||0,o));
+  const html=(t,p,h,f)=>{const e=el(t,p);e.innerHTML=h;f?.(e);return e};
+  const dk=(p,o={})=>html('span',{className:'dw'},drink(p?.d,o));
   const names=ps=>ps.map(p=>p.n).join(' و');
   const wheel=()=>{const d=el('div',{className:'wheel'});d.innerHTML=wheelSVG();return d};
   const sndBtn=()=>{const b=el('button',{className:'snd',on:()=>{snd.toggle();lab()}}),lab=()=>{b.innerHTML=`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${snd.on?'<path d="M16 9q3 3 0 6M18.5 6.500q5.500 5.500 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>':'<path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;b.setAttribute('aria-label',snd.on?'اقفل الصوت':'شغّل الصوت')};lab();return b};
   const nameField=()=>el('div',{},el('label',{htmlFor:'pname'},'اسمك أو اسم الدلع'),el('input',{id:'pname',maxLength:16,value:me.n,autocomplete:'off',placeholder:'مثلًا: الكابتن'}));
   const takeName=()=>{const i=root.querySelector('#pname');if(!i)return false;const n=i.value.trim();if(!n){i.focus();i.placeholder='اكتب اسمك الأول';return false}me.n=n;store.set('me',me);return true};
+  const drinkName=p=>DRINKS[p.d]||'لسه بيختار';
   function picker(){
-    if(!Number.isInteger(me.d))me.d=Math.floor(Math.random()*DRINKS.length);
-    const say=el('b',{},DRINKS[me.d][0]),bs=DRINKS.map((x,i)=>{const b=html('button',{type:'button',className:'pk','aria-pressed':String(i===me.d),'aria-label':x[0],on:()=>{me.d=i;store.set('me',me);say.textContent=x[0];bs.forEach((y,k)=>y.setAttribute('aria-pressed',String(k===i)));snd.play('pick');buzz(12)}},drink(i,{steam:false}));return b});
-    const w=el('div',{className:'pks',role:'group','aria-label':'اختار مشروبك'},...bs);requestAnimationFrame(()=>{const c=bs[me.d];w.scrollLeft+=c.getBoundingClientRect().left-w.getBoundingClientRect().left-w.clientWidth/2+c.clientWidth/2});
-    return el('div',{},el('div',{className:'lbl'},'هتشرب إيه؟ ',say),w)}
+    const mine=S.ps.find(p=>p.id===me.id);if(!mine)return'';
+    return el('div',{className:'card'},el('h2',{className:'pt'},mine.d==null?'اختار مشروبك':'مشروبك: '+drinkName(mine)),el('p',{className:'sub ps0'},'كل مشروب لواحد بس، واللي يسبق ياخده.'),
+      el('div',{className:'pks',role:'group','aria-label':'المشاريب'},...DRINKS.map((x,i)=>{const o=S.ps.find(p=>p.d===i),my=o===mine;
+        return html('button',{type:'button',className:'pk'+(o&&!my?' taken':''),disabled:!!o&&!my,'aria-pressed':String(my),'aria-label':x+(o&&!my?'، أخده '+o.n:''),on:()=>{if(my)return;snd.play('pick');buzz(12);act({t:'d',d:i})}},drink(i)+'<b></b><small></small>',b=>{b.querySelector('b').textContent=x;b.querySelector('small').textContent=o&&!my?o.n:''})})))}
   function home(err,typed){
     timers.forEach(clearTimeout);shown='';const m=/^#r(\d{5})$/.exec(location.hash),old=store.get('host',null),res=online&&old&&old.S&&Date.now()-old.at<3*3600e3;
     const rounds=el('select',{id:'rounds'},...[10,15,25,40].map(n=>el('option',{value:n,selected:n==store.get('rounds',15)},ar(n)+' سؤال')));
@@ -144,12 +149,12 @@ function startGame(root,{questions,online,test}){
     const codeIn=el('input',{id:'rcode',inputMode:'numeric',maxLength:5,value:m?m[1]:typed||'',placeholder:'٥ أرقام'});
     show(el('h1',{className:'vh'},'قهوة ٨٤'),html('div',{className:'hero'},scene()),sndBtn(),el('p',{className:'sub'},'كورة وأفلام وحكايات وسياسة. أسرع إجابة صح تكسب أكتر، والأخير عليه الحساب.'),
       err?el('p',{className:'err',role:'alert'},err):null,
-      el('div',{className:'card stack2'},nameField(),picker(),
+      el('div',{className:'card stack2'},nameField(),
         m&&online?el('button',{on:go(()=>join(m[1]))},'ادخل الترابيزة '+ar(m[1])):null,
         res?el('button',{on:go(()=>host(old))},old.S.ph==='end'?'ارجع لنتيجة الماتش':'كمّل الماتش اللي كان مفتوح'):null,
         el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rounds'},'عدد الأسئلة'),rounds),
           online?el('button',{className:m?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
-        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),installBtn())}
+        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),installBtn(),el('p',{className:'cred'},el('a',{href:'credits.html'},'أصحاب صور المشاريب')))}
 
   const ranked=k=>[...S.ps].map((p,i)=>[p,i]).sort((a,b)=>k(b[0])-k(a[0])||a[1]-b[1]).map(x=>x[0]);
   const rankOf=p=>1+S.ps.filter(x=>x.sc>p.sc).length;
@@ -191,7 +196,7 @@ function startGame(root,{questions,online,test}){
       const empty=Math.max(0,MIN-S.ps.length);
       show(el('div',{className:'row2'},el('h1',{},'الترابيزة'),sndBtn()),el('div',{className:'card stack2'},el('div',{className:'big code'},ar(code)),isHost?cp:null,
         el('p',{className:'sub'},isHost?'خلّي الصفحة دي مفتوحة طول الماتش، موبايلك هو اللي بيدير اللعبة.':'مستنيين صاحب الترابيزة يبدأ.')),
-        el('div',{className:'table'},el('ul',{className:'ps seats'},...S.ps.map((p,i)=>el('li',{className:(p.id===me.id?'me ':'')+(p.off?'off ':'')+(i>=n0?'new':'')},dk(p,{mood:p.off?'off':'ok'}),el('b',{},p.n),el('small',{},DRINKS[p.d||0][0]),isHost&&p.id!==me.id?el('button',{className:'kick','aria-label':'شيل '+p.n,on:()=>{if(confirm(`نشيل ${p.n} من الترابيزة؟`)){(H.ban||=[]).push(p.id);S.ps=S.ps.filter(x=>x.id!==p.id);push()}}},'×'):'')),...Array.from({length:empty},()=>el('span',{className:'seat','aria-hidden':'true'},'كرسي فاضي')))),
+        picker(),el('div',{className:'table'},el('ul',{className:'ps seats'},...S.ps.map((p,i)=>el('li',{className:(p.id===me.id?'me ':'')+(p.off?'off ':'')+(i>=n0?'new':'')},dk(p,{mood:p.off?'off':'ok'}),el('b',{},p.n),el('small',{},drinkName(p)),isHost&&p.id!==me.id?el('button',{className:'kick','aria-label':'شيل '+p.n,on:()=>{if(confirm(`نشيل ${p.n} من الترابيزة؟`)){(H.ban||=[]).push(p.id);S.ps=S.ps.filter(x=>x.id!==p.id);push()}}},'×'):'')),...Array.from({length:empty},()=>el('span',{className:'seat','aria-hidden':'true'},'كرسي فاضي')))),
         isHost?el('button',{className:'go',disabled:S.ps.length<MIN,on:next},S.ps.length<MIN?`مستنيين ${ar(MIN-S.ps.length)} كمان`:'ابدأ الماتش'):null,lost());return}
     root.dataset.seats='';
     if(S.ph==='turn'||S.ph==='spin'){
@@ -247,7 +252,7 @@ function startGame(root,{questions,online,test}){
     const step=(p,i)=>p?el('li',{className:'p'+(i+1)},el('span',{className:'pd'},dk(p,{mood:i?'ok':'wow'})),el('b',{},p.n),el('div',{className:'blk'},el('span',{className:'big'},ar(rankOf(p))),el('span',{},ar(p.sc)))):'';
     const aw=awards();
     const bill=el('section',{className:'bill','aria-label':'الحساب'},el('h2',{},'الحساب'),el('p',{},`${ar(S.rounds)} سؤال على ترابيزة ${ar(code)}`),
-      el('ul',{className:'ps'},...ps.map((p,i)=>el('li',{className:p.id===me.id?'me':''},el('span',{},ar(rankOf(p))),dk(p,{steam:false,mood:lo.includes(p)?'sad':'ok'}),el('b',{},p.n),el('small',{},DRINKS[p.d||0][0]),el('span',{className:'sc'},ar(p.sc))))),
+      el('ul',{className:'ps'},...ps.map((p,i)=>el('li',{className:p.id===me.id?'me':''},el('span',{},ar(rankOf(p))),dk(p,{steam:false,mood:lo.includes(p)?'sad':'ok'}),el('b',{},p.n),el('small',{},drinkName(p)),el('span',{className:'sc'},ar(p.sc))))),
       lo.length?el('p',{className:'pay'},`المشاريب كلها على ${names(lo)}`):el('p',{className:'pay'},'تعادل، كل واحد يحاسب على نفسه'),lo.length?html('span',{className:'stamp','aria-hidden':'true'},'ادفع يا معلم'):'');
     const sh=el('button',{className:'go',on:()=>share(sh)},'ابعت صورة النتيجة للجروب');
     show(el('h1',{className:'endh'},w.length>1?'تعادل على القمة':'معلم القهوة'),el('p',{className:'champ big'},names(w)),el('ol',{className:'pod'},step(ps[1],1),step(ps[0],0),step(ps[2],2)),rxBar(),
@@ -257,12 +262,12 @@ function startGame(root,{questions,online,test}){
   async function share(b){const old=b.textContent;b.disabled=true;b.textContent='بنجهّز الصورة…';
     try{await document.fonts.load('60px Lalezar','قهوة');await document.fonts.load('700 30px Alexandria','قهوة');
       const ps=ranked(p=>p.sc),lo=losers(),n=ps.length,Wd=1080,top=760,Ht=top+n*74+230,c=document.createElement('canvas');c.width=Wd;c.height=Ht;const x=c.getContext('2d');x.direction='rtl';x.textAlign='center';
-      const img=(p,o)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(drink(p.d||0,{steam:false,...o}).replace('<svg ','<svg width="300" height="360" '))});
+      const pics=await Promise.all(ps.map(p=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=photo(p.d||0)}))),put=(i,cx,cy,q)=>{x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,q+q*.06+1,0,7);x.fill();x.save();x.beginPath();x.arc(cx,cy,q,0,7);x.clip();x.drawImage(pics[i],cx-q,cy-q,2*q,2*q);x.restore()};
       x.fillStyle='#0b7a83';x.fillRect(0,0,Wd,Ht);for(let i=0;i<12;i++){x.fillStyle=i%2?'#fff':'#ff4a30';x.beginPath();x.moveTo(i*90,0);x.lineTo(i*90+90,0);x.lineTo(i*90+90,50);x.arc(i*90+45,50,45,0,Math.PI);x.fill()}
       const T2=(t,px,py,f,col,m)=>{x.font=f;x.fillStyle=col;x.fillText(t,px,py,m||1000)};
       T2('قهوة ٨٤',540,200,'96px Lalezar','#ffd43b');
-      const pos=[[540,230,300],[250,310,210],[830,310,160]];for(let i=0;i<Math.min(3,n);i++){const[px,py,h]=pos[i];x.drawImage(await img(ps[i],{mood:i?'ok':'wow'}),px-75,py,150,180);x.fillStyle=['#ffd43b','#fff','#ff4a30'][i];x.fillRect(px-130,py+184,260,650-py-184+60);T2(ar(rankOf(ps[i])),px,py+262,'84px Lalezar','#08262a');T2(ps[i].n,px,695,'700 32px Alexandria','#08262a',240)}
-      x.fillStyle='#fff';x.fillRect(60,top-20,960,n*74+130);for(let i=0;i<n;i++){const p=ps[i],y=top+i*74+44;x.drawImage(await img(p,{mood:lo.includes(p)?'sad':'ok'}),930,y-42,48,58);x.textAlign='right';T2(ar(rankOf(p))+'  '+p.n,905,y,'700 32px Alexandria','#08262a',600);x.textAlign='left';T2(ar(p.sc),100,y,'700 32px Alexandria','#08262a')}
+      const pos=[[540,230,300],[250,310,210],[830,310,160]];for(let i=0;i<Math.min(3,n);i++){const[px,py,h]=pos[i];put(i,px,py+88,i?74:84);x.fillStyle=['#ffd43b','#fff','#ff4a30'][i];x.fillRect(px-130,py+184,260,650-py-184+60);T2(ar(rankOf(ps[i])),px,py+262,'84px Lalezar','#08262a');T2(ps[i].n,px,695,'700 32px Alexandria','#08262a',240)}
+      x.fillStyle='#fff';x.fillRect(60,top-20,960,n*74+130);for(let i=0;i<n;i++){const p=ps[i],y=top+i*74+44;put(i,955,y-11,27);x.textAlign='right';T2(ar(rankOf(p))+'  '+p.n,905,y,'700 32px Alexandria','#08262a',600);x.textAlign='left';T2(ar(p.sc),100,y,'700 32px Alexandria','#08262a')}
       x.textAlign='center';if(lo.length)T2('المشاريب كلها على '+names(lo),540,top+n*74+70,'52px Lalezar','#d3301a',900);T2(location.host+location.pathname,540,Ht-40,'600 26px Alexandria','#fff');
       const bl=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([bl],'qahwa84.png',{type:'image/png'});
       if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=el('a',{href:URL.createObjectURL(bl),download:'qahwa84.png'});a.click()}
