@@ -149,8 +149,7 @@ function startGame(root,{questions,online,test}){
         res?el('button',{on:go(()=>host(old))},old.S.ph==='end'?'ارجع لنتيجة الماتش':'كمّل الماتش اللي كان مفتوح'):null,
         el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rounds'},'عدد الأسئلة'),rounds),
           online?el('button',{className:m?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
-        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null,
-        el('button',{className:'alt',on:go(()=>{solo=true;host()})},'العب لوحدك تدريب')),installBtn())}
+        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),installBtn())}
 
   const ranked=k=>[...S.ps].map((p,i)=>[p,i]).sort((a,b)=>k(b[0])-k(a[0])||a[1]-b[1]).map(x=>x[0]);
   const rankOf=p=>1+S.ps.filter(x=>x.sc>p.sc).length;

@@ -1,5 +1,5 @@
 // Keeps the game openable from the home screen. The page itself is always taken fresh when there is a connection.
-const C='q84-5',F=['./','index.html','game.css?v=5','mqtt.min.js?v=5','art.js?v=5','game.js?v=5','questions.json?v=5','lalezar-ar.woff2','lalezar-la.woff2','alex-ar.woff2','alex-la.woff2'];
+const C='q84-6',F=['./','index.html','game.css?v=6','mqtt.min.js?v=6','art.js?v=6','game.js?v=6','questions.json?v=6','lalezar-ar.woff2','lalezar-la.woff2','alex-ar.woff2','alex-la.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('q84-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
