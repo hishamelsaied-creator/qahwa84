@@ -142,6 +142,12 @@ function startGame(root,{questions,online,test}){
     return el('div',{className:'card'},el('h2',{className:'pt'},mine.d==null?'اختار مشروبك':'مشروبك: '+drinkName(mine)),el('p',{className:'sub ps0'},'كل مشروب لواحد بس، واللي يسبق ياخده.'),
       el('div',{className:'pks',role:'group','aria-label':'المشاريب'},...DRINKS.map((x,i)=>{const o=S.ps.find(p=>p.d===i),my=o===mine;
         return html('button',{type:'button',className:'pk'+(o&&!my?' taken':''),disabled:!!o&&!my,'aria-pressed':String(my),'aria-label':x+(o&&!my?'، أخده '+o.n:''),on:()=>{if(my)return;snd.play('pick');buzz(12);act({t:'d',d:i})}},drink(i)+'<b></b><small></small>',b=>{b.querySelector('b').textContent=x;b.querySelector('small').textContent=o&&!my?o.n:''})})))}
+  // Phone share sheet (WhatsApp and the rest); where there is none, the text is copied instead.
+  function sendBtn(label,text,url,cls=''){
+    const b=el('button',{type:'button',className:cls,on:async()=>{const t=text+' '+url;
+      try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({text:t});return}
+        await navigator.clipboard.writeText(t);b.textContent='اتنسخت، الزقها في أي شات';setTimeout(()=>b.textContent=label,3500)}
+      catch(e){if(e?.name!=='AbortError')prompt('انسخ اللينك وابعته',url)}}},label);return b}
   function home(err,typed){
     timers.forEach(clearTimeout);shown='';const m=/^#r(\d{5})$/.exec(location.hash),old=store.get('host',null),res=online&&old&&old.S&&Date.now()-old.at<3*3600e3;
     const rounds=el('select',{id:'rounds'},...[10,15,25,40].map(n=>el('option',{value:n,selected:n==store.get('rounds',15)},ar(n)+' سؤال')));
@@ -154,7 +160,7 @@ function startGame(root,{questions,online,test}){
         res?el('button',{on:go(()=>host(old))},old.S.ph==='end'?'ارجع لنتيجة الماتش':'كمّل الماتش اللي كان مفتوح'):null,
         el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rounds'},'عدد الأسئلة'),rounds),
           online?el('button',{className:m?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
-        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),installBtn(),el('p',{className:'cred'},el('a',{href:'credits.html'},'أصحاب صور المشاريب')))}
+        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),sendBtn('ابعت اللعبة لحد','قهوة ٨٤، لعبة أسئلة للشلة: كورة وأفلام وأغاني وسياسة. جرّبها من هنا:',location.origin+location.pathname,'inst go'),installBtn(),el('p',{className:'cred'},el('a',{href:'credits.html'},'أصحاب صور المشاريب')))}
 
   const ranked=k=>[...S.ps].map((p,i)=>[p,i]).sort((a,b)=>k(b[0])-k(a[0])||a[1]-b[1]).map(x=>x[0]);
   const rankOf=p=>1+S.ps.filter(x=>x.sc>p.sc).length;
@@ -192,9 +198,9 @@ function startGame(root,{questions,online,test}){
     if(!joined&&!isHost&&S.ps.length>=MAX){show(el('p',{className:'msg'},'الترابيزة كملت ١٥ لاعب.'));return}
     if(S.ph==='lobby'){
       const n0=+root.dataset.seats||0;if(n0&&S.ps.length>n0)snd.play('join');root.dataset.seats=S.ps.length;
-      const cp=el('button',{on:async()=>{const t=`يلا على قهوة ٨٤! ادخل من هنا: ${invite()}`;try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);cp.textContent='اتنسخت، ابعتها على الجروب'}}catch(e){if(e?.name!=='AbortError')cp.textContent=invite()}}},'ابعت الدعوة للشلة');
+      const cp=sendBtn('ابعت الدعوة للشلة','يلا على قهوة ٨٤! ادخل الترابيزة من هنا:',invite());
       const empty=Math.max(0,MIN-S.ps.length);
-      show(el('div',{className:'row2'},el('h1',{},'الترابيزة'),sndBtn()),el('div',{className:'card stack2'},el('div',{className:'big code'},ar(code)),isHost?cp:null,
+      show(el('div',{className:'row2'},el('h1',{},'الترابيزة'),sndBtn()),el('div',{className:'card stack2'},el('div',{className:'big code'},ar(code)),cp,
         el('p',{className:'sub'},isHost?'خلّي الصفحة دي مفتوحة طول الماتش، موبايلك هو اللي بيدير اللعبة.':'مستنيين صاحب الترابيزة يبدأ.')),
         picker(),el('div',{className:'table'},el('ul',{className:'ps seats'},...S.ps.map((p,i)=>el('li',{className:(p.id===me.id?'me ':'')+(p.off?'off ':'')+(i>=n0?'new':'')},dk(p,{mood:p.off?'off':'ok'}),el('b',{},p.n),el('small',{},drinkName(p)),isHost&&p.id!==me.id?el('button',{className:'kick','aria-label':'شيل '+p.n,on:()=>{if(confirm(`نشيل ${p.n} من الترابيزة؟`)){(H.ban||=[]).push(p.id);S.ps=S.ps.filter(x=>x.id!==p.id);push()}}},'×'):'')),...Array.from({length:empty},()=>el('span',{className:'seat','aria-hidden':'true'},'كرسي فاضي')))),
         isHost?el('button',{className:'go',disabled:S.ps.length<MIN,on:next},S.ps.length<MIN?`مستنيين ${ar(MIN-S.ps.length)} كمان`:'ابدأ الماتش'):null,lost());return}
