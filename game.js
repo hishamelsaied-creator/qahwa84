@@ -7,7 +7,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('q84.'+k))??d}c
 const sec=ms=>ar((ms/1000).toFixed(1)).replace('.','٫')+' ث';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
-const T=20000,MAX=15,MIN=3,KEYS=Object.keys(CATS),STEP=360/KEYS.length;
+const T=20000,MAX=15,MIN=2,KEYS=Object.keys(CATS),STEP=360/KEYS.length;
 
 function wheelSVG(){
   const P=(a,r)=>[200+r*Math.sin(a*Math.PI/180),200-r*Math.cos(a*Math.PI/180)].map(n=>n.toFixed(1)).join(' ');
