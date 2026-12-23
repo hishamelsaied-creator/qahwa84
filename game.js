@@ -6,7 +6,9 @@ const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Obje
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('q84.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('q84.'+k,JSON.stringify(v))}catch{}}};
 const sec=ms=>ar((ms/1000).toFixed(1)).replace('.','٫')+' ث';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],
+  // These run on the normal web port (443), so they also work on phone networks and office wifi that block everything else.
+  RELAYS=['wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://nostr.bitcoiner.social'];
 const T=20000,MAX=15,MIN=2,KEYS=Object.keys(CATS),STEP=360/KEYS.length;
 
 function wheelSVG(){
@@ -39,16 +41,30 @@ function startGame(root,{questions,online,test}){
   // ---------- network
   // Everyone talks on every relay they can reach, so one blocked port or one relay down does not lock a player out.
   // Repeated messages are harmless: answers, joins and spins are only counted once.
+  let links=[];
   function connect(c,host){return new Promise((ok,no)=>{
-    const base='qahwa84/'+c,cls=(test?test.split(','):BROKERS).map(url=>mqtt.connect(url,{connectTimeout:8000,reconnectPeriod:4000,clientId:'q84'+Math.random().toString(36).slice(2)}));
-    const pub=(t,m,o)=>{const x=JSON.stringify(m);cls.forEach(l=>l.connected&&l.publish(base+t,x,o))};
-    let up=false;const t=setTimeout(()=>{if(!up){cls.forEach(l=>l.end(true));no(new Error('net'))}},12000);
-    cls.forEach(l=>{
-      l.on('error',()=>{});
-      l.on('connect',()=>{l.subscribe(base+(host?'/p':'/s'),{qos:1});if(host)S&&l.publish(base+'/s',JSON.stringify(S),{qos:1,retain:true});else l.publish(base+'/p',JSON.stringify({t:'join',id:me.id,k:me.k,n:me.n}),{qos:1});
-        if(!up){up=true;clearTimeout(t);ok({send:m=>pub('/p',m,{qos:1}),state:s=>pub('/s',s,{qos:1,retain:true}),end:()=>cls.forEach(x=>x.end(true))})}});
-      l.on('message',(_,b)=>{let m;try{m=JSON.parse(b.toString())}catch{return}if(!host)onState(m);else if(m?.id!==me.id)onPlayer(m)})})
+    const base='qahwa84/'+c,out=host?'/s':'/p',inn=host?'/p':'/s',seen=new Set(),rid=()=>Math.random().toString(36).slice(2);
+    let up=false,dead=false;
+    const got=x=>{let m;try{m=JSON.parse(x)}catch{return}if(!m||typeof m!=='object'||dead)return;
+      if(m._){if(seen.has(m._))return;seen.add(m._);if(seen.size>400)seen.delete(seen.values().next().value)}
+      if(!host)onState(m);else if(m.id!==me.id)onPlayer(m)};
+    const hello=()=>host?S&&{...S,_:rid()}:{t:'join',id:me.id,k:me.k,n:me.n,_:rid()};
+    const ready=l=>{const m=hello();if(m)l.send(JSON.stringify(m));if(!up){up=true;clearTimeout(t);const send=m=>{const x=JSON.stringify({...m,_:rid()});links.forEach(l=>l.send(x))};ok({send,state:send,end:()=>{dead=true;links.forEach(l=>l.end());links=[]}})}};
+    const viaMqtt=url=>{const c=mqtt.connect(url,{connectTimeout:8000,reconnectPeriod:4000,clientId:'q84'+rid()}),l={send:x=>c.connected&&c.publish(base+out,x,{qos:1,retain:host}),wake:()=>c.connected||c.reconnect(),end:()=>c.end(true)};
+      c.on('error',()=>{});c.on('connect',()=>{c.subscribe(base+inn,{qos:1});ready(l)});c.on('message',(_,b)=>got(b.toString()));return l};
+    const viaNostr=url=>{let w,off=false,again,at=0;const l={send:x=>{if(w?.readyState===1)w.send(JSON.stringify(['EVENT',nostrEvent(base+out,x)]))},wake:()=>{if(w?.readyState!==1||Date.now()-at>4000)open()},end:()=>{off=true;clearTimeout(again);w?.close()}};
+      const open=()=>{if(off)return;clearTimeout(again);const old=w;if(old){old.onclose=old.onmessage=null;old.close()}
+        let x;try{x=w=new WebSocket(url)}catch{return}at=Date.now();
+        x.onopen=()=>{x.send(JSON.stringify(['REQ','q',{kinds:[25084],'#t':[base+inn],limit:0}]));ready(l)};
+        x.onmessage=e=>{at=Date.now();let m;try{m=JSON.parse(e.data)}catch{return}if(m[0]==='EVENT')got(m[2]?.content)};
+        x.onclose=()=>{again=setTimeout(open,3000)}};
+      open();return l};
+    const t=setTimeout(()=>{if(!up){dead=true;links.forEach(l=>l.end());links=[];no(new Error('net'))}},15000);
+    links=test?test.split(',').map(viaMqtt):[...RELAYS.map(viaNostr),...BROKERS.map(viaMqtt)];
   })}
+  // Phones cut connections while another app is open (sending the invite on WhatsApp, for one): reconnect at once on return.
+  const wakeNet=()=>{if(!document.hidden)links.forEach(l=>l.wake())};
+  document.addEventListener('visibilitychange',wakeNet);addEventListener('online',wakeNet);addEventListener('pageshow',wakeNet);
   // ---------- host
   const save=()=>{if(!solo)store.set('host',{code,S,H,at:Date.now()})};
   const stamp=()=>{S.el=S.ph==='q'?Date.now()-H.at:0};
@@ -118,7 +134,8 @@ function startGame(root,{questions,online,test}){
     try{net=await connect(c,false)}catch{return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية.')}
     history.replaceState(null,'','#r'+c);awake();
     ticker=setInterval(()=>{net.send({t:'join',id:me.id,k:me.k,n:me.n});if(S?.ph==='q'&&myAns?.r===S.round&&!S.dn.includes(me.id))net.send({id:me.id,k:me.k,...myAns});const w=root.querySelector('#lost');if(w)w.hidden=Date.now()-hostSeen<14000},5000);
-    setTimeout(()=>{if(!S){leave();home('مفيش ترابيزة مفتوحة بالرقم ده. اتأكد منه من صاحب الترابيزة.',c)}},12000)}
+    // The host may be in WhatsApp sending invites, with the table paused: keep knocking instead of giving up.
+    const my=net;setTimeout(()=>{if(!S&&net===my)show(el('div',{className:'card'},el('h2',{className:'pt'},`بنخبّط على ترابيزة ${ar(c)}`),el('p',{},'لسه مش سامعين رد. خلّي صاحب الترابيزة يرجع لصفحة اللعبة ويسيبها مفتوحة، وهتدخل لوحدك.'),el('p',{},'لو الرقم غلط، ارجع واكتبه تاني.'),el('button',{className:'alt',on:()=>{leave();home('',c)}},'رجوع')))},9000)}
   const act=m=>isHost?onPlayer({id:me.id,...m}):net.send({id:me.id,k:me.k,...m});
   function leave(){clearInterval(ticker);cancelAnimationFrame(raf);net?.end();net=null;S=H=null;isHost=solo=false;shown='';store.set('host',null);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
   async function awake(){try{await navigator.wakeLock?.request('screen')}catch{}}

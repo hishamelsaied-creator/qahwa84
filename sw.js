@@ -1,5 +1,5 @@
 // Keeps the game openable from the home screen. The page itself is always taken fresh when there is a connection.
-const C='q84-10',F=['./','index.html','game.css?v=10','mqtt.min.js?v=10','art.js?v=10','game.js?v=10','questions.json?v=10','lalezar-ar.woff2','lalezar-la.woff2','alex-ar.woff2','alex-la.woff2',...Array.from({length:15},(_,i)=>`d${i}.webp?v=10`)];
+const C='q84-11',F=['./','index.html','game.css?v=11','mqtt.min.js?v=11','nostr.min.js?v=11','art.js?v=11','game.js?v=11','questions.json?v=11','lalezar-ar.woff2','lalezar-la.woff2','alex-ar.woff2','alex-la.woff2',...Array.from({length:15},(_,i)=>`d${i}.webp?v=11`)];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('q84-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;

@@ -1,7 +1,7 @@
 // قهوة ٨٤ — every drawing, sound and particle in the game. All original, drawn in code.
 // Drinks are real photographs from Wikimedia Commons (authors and licences in credits.html); everything else is drawn in code.
 const DRINKS=['شاي كشري','قهوة مظبوط','شاي بلبن','سحلب','كركديه','عصير قصب','ليمون بنعناع','مانجا','فراولة','ينسون','قرفة','سوبيا','تمر هندي','حاجة ساقعة','نسكافيه'];
-const photo=i=>`d${i}.webp?v=10`;
+const photo=i=>`d${i}.webp?v=11`;
 // mood = ok | sad | off | wow. No drink chosen yet shows an empty saucer with a question mark.
 const drink=(i,{mood='ok'}={})=>DRINKS[i]?`<img class="dk m-${mood}" src="${photo(i)}" alt="" width="280" height="280" draggable="false">`:'<span class="dk none" aria-hidden="true">؟</span>';
 
