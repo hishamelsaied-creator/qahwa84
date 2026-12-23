@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset=utf-8><meta name=robots content=noindex><title>run</title><pre id=o style="white-space:pre-wrap;font:12px sans-serif"></pre><script>
+const o=document.getElementById('o'),W=t=>new Promise(r=>setTimeout(r,t));let out='';const say=t=>{out+=t+'\n';o.textContent=out};
+const J=async u=>{for(let i=0;i<4;i++){try{const r=await fetch(u);if(r.ok)return await r.json()}catch(e){}await W(2500*(i+1))}return{}};
+const A=(l,p)=>J(`https://${l}.wikipedia.org/w/api.php?origin=*&format=json&formatversion=2&action=query&redirects=1&`+new URLSearchParams(p));
+const ext=async(l,t,hint)=>{let r=(await A(l,{prop:'extracts',explaintext:1,titles:t})).query?.pages?.[0];if(!r||r.missing||(r.extract||'').length<150||(hint&&!r.extract.slice(0,400).includes(hint))){const s=(await A(l,{list:'search',srsearch:t+' '+(hint||''),srlimit:1,srprop:''})).query?.search?.[0]?.title;if(s)r=(await A(l,{prop:'extracts',explaintext:1,titles:s})).query?.pages?.[0]}return r||{}};
+(async()=>{const c=await J('https://raw.githubusercontent.com/hishamelsaied-creator/qahwa84/'+location.search.slice(1));
+for(const x of c.items||[]){try{
+ if(c.op==='plot'){const r=await ext('ar',x,c.hint),e=(r.extract||'').replace(/\n+/g,'\n'),m=e.match(/==+\s*[^=\n]*(قص[ةت]|أحداث|حبكة|ملخص|نبذة|الرواية|محور)[^=\n]*==+\s*([\s\S]+?)(?=\n==|$)/);say(x+(r.title!==x?' ['+r.title+']':'')+' | '+(e.match(/(?:إخراج|أخرجه|مؤلف|تأليف|للكاتب)[^.،\n]{3,28}/)?.[0]||'')+' | '+(m?m[2].replace(/\n/g,' ').slice(0,c.n||300):'-- '+e.slice(0,120).replace(/\n/g,' ')))}
+ if(c.op==='grep'){const[t,re,l]=x,r=await ext(l||'ar',t),e=(r.extract||'').replace(/\n+/g,' '),g=[...e.matchAll(new RegExp('.{0,'+(c.b||70)+'}(?:'+re+').{0,'+(c.a||90)+'}','g'))].slice(0,c.k||1).map(m=>m[0]);say(t+(r.title!==t?' ['+r.title+']':'')+' | '+(g.join(' ## ')||'NO'))}
+ if(c.op==='table'){const[l,t,re]=x,h=(await J(`https://${l}.wikipedia.org/w/api.php?origin=*&format=json&formatversion=2&action=parse&redirects=1&prop=text&page=`+encodeURIComponent(t))).parse?.text||'',d=new DOMParser().parseFromString(h,'text/html');d.querySelectorAll('sup,style,.sortkey').forEach(e=>e.remove());say('### '+t);d.querySelectorAll('table.wikitable').forEach((b,i)=>{const R=[...b.rows].map(r=>[...r.cells].map(c=>c.textContent.trim().replace(/\s+/g,' ').slice(0,c.w||40)).join('|'));if(!re||new RegExp(re).test(R.slice(0,2).join()))say('@'+i+'\n'+R.join('\n'))})}
+}catch(e){say('ERR '+x+e)}await W(c.w||150)}
+if(c.op==='sparql'){const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(c.q));const j=await r.json();for(const b of j.results.bindings)say(j.head.vars.map(v=>(b[v]?.value||'').replace('http://www.wikidata.org/entity/','')).join('|'))}
+say('ALLDONE');document.title='done'})()</script>
