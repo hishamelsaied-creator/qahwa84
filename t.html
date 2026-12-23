@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset=utf-8><title>run</title><body style="font:15px monospace"><script src="nostr.min.js"></script><script src="mqtt.min.js"></script><script>
+const N=['relay.damus.io','nos.lol','relay.primal.net','relay.nostr.band','nostr.mom','relay.snort.social','nostr.oxtr.dev','relay.nostr.net','offchain.pub','nostr-pub.wellorder.net','relay.nostr.bg','nostr.bitcoiner.social','relay.mostr.pub','purplepag.es','nostr.data.haus','relay.0xchat.com','yabu.me'];
+const M=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const say=t=>{const p=document.createElement('div');p.textContent=t;document.body.append(p)},tag='q84t'+Math.random().toString(36).slice(2);let left=N.length+M.length;const fin=()=>{--left||(document.title='done',say('ALLDONE'))};
+N.forEach(h=>{const t0=Date.now();let got=0,oks=[],open=0,w,over=0;const end=()=>{if(over++)return;say(h+' open '+open+' got '+got+'/12 '+oks.join('|').slice(0,90));fin();w&&w.close()};setTimeout(end,16000);
+ try{w=new WebSocket('wss://'+h)}catch(e){return end()}w.onerror=()=>{oks.push('err')};
+ w.onopen=()=>{open=Date.now()-t0;w.send(JSON.stringify(['REQ','a',{kinds:[25084],'#t':[tag+h],limit:0}]));let i=0;const v=setInterval(()=>{if(i>11)return clearInterval(v);w.send(JSON.stringify(['EVENT',nostrEvent(tag+h,JSON.stringify({i,at:Date.now(),x:'x'.repeat(2500)}))]));i++},700)};
+ w.onmessage=e=>{const m=JSON.parse(e.data);if(m[0]=='EVENT'){got++;const d=Date.now()-JSON.parse(m[2].content).at;if(got==1||got==12)oks.push(d+'ms')}else if(m[0]=='OK'&&!m[2]||m[0]=='NOTICE'||m[0]=='CLOSED'||m[0]=='AUTH')oks.length<4&&oks.push(m[0]+':'+(m[3]||m[2]||m[1]))}});
+M.forEach(u=>{const c=mqtt.connect(u,{connectTimeout:9000,reconnectPeriod:0});let o=0;const e=()=>{if(o++)return;fin();c.end(true)};c.on('connect',()=>{say(u+' OK');e()});c.on('error',()=>{});c.on('close',()=>{o||say(u+' FAIL');e()})});
+</script>
