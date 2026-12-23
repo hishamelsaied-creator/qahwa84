@@ -3,13 +3,14 @@
 const CATS={ahly:['الأهلي','#d92b1f'],zamalek:['الزمالك','#ffffff'],local:['دوري وكاس','#2f9e58'],egypt:['منتخب مصر','#1d1d1d'],film:['أفلام','#ffd43b'],stars:['عادل وزكي','#7a3fb0'],dir:['حكاية وإفيه','#ff8a2b'],song:['أغاني','#e8468c'],tv:['مسرح وتلفزيون','#2a62d9'],pol:['سياسة ووزرا','#8a5a34'],lit:['أدب وكتب','#0f9bb0'],sport:['رياضة وعالم','#c9f05a'],geo:['بلدنا','#4b57c9'],days:['أيام زمان','#f7b7c8']};
 const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='on'?e.addEventListener('click',v):a in e&&a!=='style'?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
-const store={get(k,d){try{return JSON.parse(localStorage.getItem('q84.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('q84.'+k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('q84.'+k));return v==null||(Array.isArray(d)&&!Array.isArray(v))?d:v}catch{return d}},set(k,v){const w=()=>localStorage.setItem('q84.'+k,JSON.stringify(v));try{w()}catch{try{for(const x of ['kinds','bag','late',k])localStorage.removeItem('q84.'+x);w()}catch{}}}};
 const sec=ms=>ar((ms/1000).toFixed(1)).replace('.','٫')+' ث';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],
   // These run on the normal web port (443), so they also work on phone networks and office wifi that block everything else.
   RELAYS=['wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://nostr.bitcoiner.social'];
-const T=20000,MAX=15,MIN=2,KEYS=Object.keys(CATS),STEP=360/KEYS.length;
+const T=20000,MAX=15,MIN=2,KEYS=Object.keys(CATS),FAM={ahly:1,zamalek:1,local:1,egypt:1,sport:1,film:2,stars:2,dir:2,tv:2},
+  kindOf=q=>q.q.replace(/"[^"]*"|\d[\d-]*/g,'').trim().split(/\s+/).slice(0,3).join(' '),STEP=360/KEYS.length;
 
 function wheelSVG(){
   const P=(a,r)=>[200+r*Math.sin(a*Math.PI/180),200-r*Math.cos(a*Math.PI/180)].map(n=>n.toFixed(1)).join(' ');
@@ -41,7 +42,7 @@ function startGame(root,{questions,online,test}){
   // ---------- network
   // Everyone talks on every relay they can reach, so one blocked port or one relay down does not lock a player out.
   // Repeated messages are harmless: answers, joins and spins are only counted once.
-  let links=[];
+  let links=[],H0=0;
   function connect(c,host){return new Promise((ok,no)=>{
     const base='qahwa84/'+c,out=host?'/s':'/p',inn=host?'/p':'/s',seen=new Set(),rid=()=>Math.random().toString(36).slice(2);
     let up=false,dead=false;
@@ -63,7 +64,12 @@ function startGame(root,{questions,online,test}){
     links=test?test.split(',').map(viaMqtt):[...RELAYS.map(viaNostr),...BROKERS.map(viaMqtt)];
   })}
   // Phones cut connections while another app is open (sending the invite on WhatsApp, for one): reconnect at once on return.
-  const wakeNet=()=>{if(!document.hidden)links.forEach(l=>l.wake())};
+  let goneAt=0;
+  // The host's phone was asleep, not the players: do not mark them as gone, and leave time for their answers to arrive.
+  const grace=()=>{const now=Date.now();S.ps.forEach(p=>H.seen[p.id]=now);if(S.ph==='q')H.lax=true;if(H.due)H.due=Math.max(H.due,now+(S.ph==='q'?6000:3000))};
+  const wakeNet=()=>{if(document.hidden){goneAt||=Date.now();return}
+    if(isHost&&H&&S&&goneAt&&Date.now()-goneAt>3000)grace();
+    goneAt=0;links.forEach(l=>l.wake())};
   document.addEventListener('visibilitychange',wakeNet);addEventListener('online',wakeNet);addEventListener('pageshow',wakeNet);
   // ---------- host
   const save=()=>{if(!solo)store.set('host',{code,S,H,at:Date.now()})};
@@ -81,7 +87,7 @@ function startGame(root,{questions,online,test}){
       H.seen[m.id]=Date.now();
       if(p){if(p.n!==n||p.off){p.n=n;p.off=0;push()}return}
       if(S.ps.length>=MAX||S.ph==='end'||typeof m.k!=='string'||m.k.length>40)return;
-      H.key[m.id]=m.k;S.ps.push({id:m.id,n,d:S.ph==='lobby'?null:freeDrink(),sc:0,ok:0,...(S.round>1?{late:1}:{})});push();return}
+      H.key[m.id]=m.k;S.ps.push({id:m.id,n,d:S.ph==='lobby'?null:freeDrink(),sc:0,ok:0,...(S.round>1||S.ph==='rev'?{late:1}:{})});push();return}
     if(!p)return;H.seen[m.id]=Date.now();
     if(m.t==='f'){if(S.ph==='rev'&&H.q&&m.q===H.q.id){const f=store.get('flag',{});f[H.q.id]=H.q.q;store.set('flag',f)}return}
     if(m.t==='r'&&['rev','end'].includes(S.ph)&&Number.isInteger(m.e)&&m.e>=0&&m.e<5&&Date.now()-((H.rx||={})[m.id]||0)>1100){H.rx[m.id]=Date.now();S.rx={id:m.id,e:m.e,k:H.rxk=(H.rxk||0)+1};push();return}
@@ -90,17 +96,30 @@ function startGame(root,{questions,online,test}){
     if(m.t==='a'&&S.ph==='q'&&m.r===S.round&&!H.ans[m.id]&&Number.isInteger(m.c)&&m.c>=0&&m.c<4){
       const real=Date.now()-H.at,ms=Math.min(T,Math.max(300,+m.ms||T,H.lax?0:real-4000));
       H.ans[m.id]=[m.c,ms];S.dn=Object.keys(H.ans);
-      allIn()?reveal():push()}
+      if(allIn())reveal();else{if(m.id===me.id)draw();clearTimeout(H0);H0=setTimeout(()=>{if(S?.ph==='q'&&isHost)push()},250)}}
   }
   // Only people who were at the table when the question came out, and are still connected, are waited for.
   const allIn=()=>S.ps.filter(p=>live(p)&&(!H.in||H.in.includes(p.id))).every(p=>H.ans[p.id]);
   function spin(){
+    // A subject that ran out starts over by itself.
+    const flagged=store.get('flag',{}),u0=new Set(H.used),out=KEYS.filter(k=>{const a=questions.filter(q=>q.c===k&&!flagged[q.id]);return a.length&&a.every(q=>u0.has(q.id))});if(out.length){const back=new Set(questions.filter(q=>out.includes(q.c)).map(q=>q.id));H.used=H.used.filter(i=>!back.has(i))}
     const used=new Set([...H.used,...Object.keys(store.get('flag',{}))]),gs=new Set(H.groups),pool=questions.filter(q=>!used.has(q.id)&&!gs.has(q.g));
     let cats=KEYS.filter(k=>pool.some(q=>q.c===k));
     if(!cats.length){H.used=[];H.groups=[];return spin()}
-    if(cats.length>1)cats=cats.filter(k=>k!==S.cat);
-    const k=cats[Math.floor(Math.random()*cats.length)],all=pool.filter(q=>q.c===k),long=all.filter(q=>q.q.length>=50),l=long.length&&Math.random()<.7?long:all,q=l[Math.floor(Math.random()*l.length)];
-    H.used.push(q.id);H.groups.push(q.g);store.set('used',H.used.slice(-3000));
+    // The wheel goes round every subject once before any of them comes back, and avoids two football or two film subjects in a row.
+    // The bag is kept between matches, so the next match carries on from where this one stopped.
+    let bag=(Array.isArray(H.bag)?H.bag:store.get('bag',[])).filter(k=>cats.includes(k));const late=store.get('late',[]);if(!bag.length)bag=shuffle(cats).sort((a,b)=>late.includes(a)-late.includes(b));
+    const far=bag.filter(k=>k!==S.cat&&FAM[k]!==FAM[S.cat]),fams={};far.forEach(k=>fams[FAM[k]||k]=(fams[FAM[k]||k]||0)+1);
+    const full=far.find(k=>fams[FAM[k]||k]*2>=bag.length),k=full||far[0]||bag.find(k=>k!==S.cat)||cats.find(k=>k!==S.cat)||cats[0];
+    H.bag=bag.filter(x=>x!==k);store.set('bag',H.bag);store.set('late',[...late,k].slice(-6));
+    // Inside a subject: a different kind of question each time, and mostly the longer ones.
+    const all=pool.filter(q=>q.c===k),long=all.filter(q=>q.q.length>=50),l=long.length&&Math.random()<.7?long:all,kinds={},seenKinds=store.get('kinds',{});
+    for(const q of l)(kinds[kindOf(q)]||=[]).push(q);
+    let ks=Object.keys(kinds);const old=Array.isArray(seenKinds[k])?seenKinds[k]:[],fresh=ks.filter(x=>!old.includes(x));
+    if(fresh.length)ks=fresh;else{const last=old[old.length-1];if(ks.length>1)ks=ks.filter(x=>x!==last);old.length=0}
+    const wt=ks.map(x=>Math.sqrt(kinds[x].length));let u=Math.random()*wt.reduce((a,b)=>a+b,0),n=0;while(n<ks.length-1&&(u-=wt[n])>0)n++;
+    const q=kinds[ks[n]][Math.floor(Math.random()*kinds[ks[n]].length)];seenKinds[k]=[...old,ks[n]];store.set('kinds',seenKinds);
+    H.used.push(q.id);H.groups.push(q.g);store.set('used',H.used.slice(-6000));
     const opts=shuffle(q.a);H.q=q;H.right=opts.indexOf(q.a[0]);H.next={q:q.q,a:opts,id:q.id};H.ans={};
     const target=360-(KEYS.indexOf(k)+.2+Math.random()*.6)*STEP;
     S.rot=Math.ceil(S.rot/360)*360+1440+target;S.cat=k;S.ph='spin';H.due=Date.now()+5900;push()}
@@ -113,20 +132,21 @@ function startGame(root,{questions,online,test}){
     if(!S.round)for(const p of S.ps)if(p.d==null)p.d=freeDrink();
     S.round++;let n=S.ps.length;do S.turn=(S.turn+1)%S.ps.length;while(--n>0&&!live(S.ps[S.turn]));
     S.ph='turn';H.due=Date.now()+20000;push()}
+  let tickAt=0;
   function tick(){
-    if(!isHost||!H)return;const now=Date.now();
+    if(!isHost||!H)return;const now=Date.now();if(tickAt&&now-tickAt>3000&&!document.hidden)grace();tickAt=now;
     let ch=false;for(const p of S.ps){const off=live(p)?0:1;if((p.off||0)!==off){p.off=off;ch=true}}
     if(H.due&&now>=H.due){H.due=0;({turn:spin,spin:ask,q:reveal,rev:next})[S.ph]?.();return}
     if(ch&&S.ph==='q'&&S.dn.length&&!(H.due-now>0&&H.lax)&&allIn())reveal();else if(ch)push();else if(now-(H.beat||0)>4000){H.beat=now;stamp();net?.state(S)}}
   async function host(resume){
     clearInterval(ticker);isHost=true;let err;if(!solo)show(el('p',{className:'msg'},'بنفتح الترابيزة…'));
-    if(resume){code=resume.code;S=resume.S;H=resume.H;H.seen={};S.ps.forEach(p=>H.seen[p.id]=Date.now());if(S.ph==='q'){H.lax=true;H.due=Math.max(H.due,Date.now()+6000)}else if(H.due)H.due=Date.now()+4000}
+    if(resume){code=resume.code;S=resume.S;H=resume.H;H.seen={};S.v+=1000}
     else{S={v:0,m:Date.now(),ph:'lobby',ps:[{id:me.id,n:me.n,d:null,sc:0,ok:0}],turn:-1,round:0,rounds:+store.get('rounds',15),rot:0,dn:[]};H={seen:{},used:store.get('used',[]),groups:[],ans:{},due:0}}
     if(!solo){
       if(!resume)code=Array.from({length:5},()=>'2345679'[Math.floor(Math.random()*7)]).join('');
       try{net=await connect(code,true)}catch(e){err=e}}
     if(err){isHost=false;S=H=null;return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية وافتح الترابيزة من جديد.')}
-    lastRx=S.rx?.k||0;    ticker=setInterval(tick,250);push();solo&&next();awake()}
+    lastRx=S.rx?.k||0;    tickAt=0;if(resume)grace();ticker=setInterval(tick,250);push();solo&&next();awake()}
   // ---------- player
   function onState(s){if(!s||!Array.isArray(s.ps)||(S&&(s.m<S.m||(s.m===S.m&&s.v<S.v))))return;if(!S)lastRx=s.rx?.k||0;hostSeen=Date.now();S=s;draw()}
   async function join(c){
@@ -142,7 +162,7 @@ function startGame(root,{questions,online,test}){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)awake()});
 
   // ---------- screens
-  let lastRx=0,boardOf='',timers=[];
+  let lastRx=0,boardOf='',offOf='',timers=[];
   // Screen readers and keyboards follow the new screen instead of falling back to the top of the page.
   const focusOn=q=>{const e=root.querySelector(q);if(!e)return;if(e.tagName!=='BUTTON')e.tabIndex=-1;e.focus({preventScroll:true})};
   const later=(f,ms)=>timers.push(setTimeout(f,ms));
@@ -208,8 +228,8 @@ function startGame(root,{questions,online,test}){
   function draw(){
     if(!S)return;showRx();
     const turn=S.ps[S.turn],myTurn=turn?.id===me.id,joined=S.ps.some(p=>p.id===me.id);
-    const pj=JSON.stringify(S.ps),key=S.ph==='lobby'?'lobby'+pj:[S.m,S.ph,S.round,S.turn,joined].join();
-    if(key===shown){if(S.ph==='q')tray();else if((S.ph==='turn'||S.ph==='spin')&&pj!==boardOf){boardOf=pj;root.querySelector('.bd')?.replaceWith(board())}return}
+    const offs=S.ps.map(p=>p.off||0).join(),pj=JSON.stringify(S.ps),key=S.ph==='lobby'?'lobby'+pj:[S.m,S.ph,S.round,S.turn,joined].join();
+    if(key===shown){if(S.ph==='q')tray();else if((S.ph==='turn'||S.ph==='spin')&&pj!==boardOf){boardOf=pj;root.querySelector('.bd')?.replaceWith(board())}else if(S.ph==='rev'&&offs!==offOf){offOf=offs;root.querySelector('.bd')?.replaceWith(board(false,true))}return}offOf=offs;
     boardOf=pj;
     const was=shown;shown=key;cancelAnimationFrame(raf);if(S.ph!=='lobby'||!was.startsWith('lobby')){timers.forEach(clearTimeout);timers=[]}
     if(!joined&&!isHost&&S.ps.length>=MAX){show(el('p',{className:'msg'},'الترابيزة كملت ١٥ لاعب.'));return}
