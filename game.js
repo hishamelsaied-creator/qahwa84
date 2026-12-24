@@ -3,7 +3,7 @@
 const CATS={ahly:['الأهلي','#d92b1f'],zamalek:['الزمالك','#ffffff'],local:['دوري وكاس','#2f9e58'],egypt:['منتخب مصر','#1d1d1d'],film:['أفلام','#ffd43b'],stars:['عادل وزكي','#7a3fb0'],dir:['حكاية وإفيه','#ff8a2b'],song:['أغاني','#e8468c'],tv:['مسرح وتلفزيون','#2a62d9'],pol:['سياسة ووزرا','#8a5a34'],lit:['أدب وكتب','#0f9bb0'],sport:['رياضة وعالم','#c9f05a'],geo:['بلدنا','#4b57c9'],days:['أيام زمان','#f7b7c8']};
 const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='on'?e.addEventListener('click',v):a in e&&a!=='style'?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
-const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('q84.'+k));return v==null||(Array.isArray(d)&&!Array.isArray(v))?d:v}catch{return d}},set(k,v){const w=()=>localStorage.setItem('q84.'+k,JSON.stringify(v));try{w()}catch{try{for(const x of ['kinds','bag','late',k])localStorage.removeItem('q84.'+x);w()}catch{}}}};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('q84.'+k));return v==null||(Array.isArray(d)&&!Array.isArray(v))?d:v}catch{return d}},set(k,v){const w=()=>localStorage.setItem('q84.'+k,JSON.stringify(v));try{w()}catch{try{for(const x of ['kinds',k])localStorage.removeItem('q84.'+x);w()}catch{}}}};
 const sec=ms=>ar((ms/1000).toFixed(1)).replace('.','٫')+' ث';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],
@@ -106,12 +106,14 @@ function startGame(root,{questions,online,test}){
     const used=new Set([...H.used,...Object.keys(store.get('flag',{}))]),gs=new Set(H.groups),pool=questions.filter(q=>!used.has(q.id)&&!gs.has(q.g));
     let cats=KEYS.filter(k=>pool.some(q=>q.c===k));
     if(!cats.length){H.used=[];H.groups=[];return spin()}
-    // The wheel goes round every subject once before any of them comes back, and avoids two football or two film subjects in a row.
-    // The bag is kept between matches, so the next match carries on from where this one stopped.
-    let bag=(Array.isArray(H.bag)?H.bag:store.get('bag',[])).filter(k=>cats.includes(k));const late=store.get('late',[]);if(!bag.length)bag=shuffle(cats).sort((a,b)=>late.includes(a)-late.includes(b));
-    const far=bag.filter(k=>k!==S.cat&&FAM[k]!==FAM[S.cat]),fams={};far.forEach(k=>fams[FAM[k]||k]=(fams[FAM[k]||k]||0)+1);
-    const full=far.find(k=>fams[FAM[k]||k]*2>=bag.length),k=full||far[0]||bag.find(k=>k!==S.cat)||cats.find(k=>k!==S.cat)||cats[0];
-    H.bag=bag.filter(x=>x!==k);store.set('bag',H.bag);store.set('late',[...late,k].slice(-6));
+    // A truly random wheel with a limit: a subject may come back while others have not come yet, but never twice running,
+    // never more than twice in a short match, and never two turns further ahead than the subject that came least.
+    // The counts are kept between matches, so whatever was missed tonight is likelier next time.
+    if(S.round===1||!H.mc)H.mc={};
+    const st=store.get('cnt',{}),num=x=>Number.isFinite(x)&&x>0?x:0,lo=Math.min(...cats.map(k=>num(st[k]))),cnt={};for(const k of KEYS)cnt[k]=Math.min(2,Math.max(0,num(st[k])-lo));
+    const cap=S.rounds<=15?2:Math.ceil(S.rounds/14)+1,free=cats.filter(k=>k!==S.cat),ok=free.filter(k=>cnt[k]<2&&(H.mc[k]||0)<cap),from=ok.length?ok:free.length?free:cats;
+    const ws=from.map(k=>(cnt[k]?1:2)*(FAM[k]&&FAM[k]===FAM[S.cat]?.4:1));let r=Math.random()*ws.reduce((a,b)=>a+b,0),at=0;while(at<from.length-1&&(r-=ws[at])>0)at++;
+    const k=from[at];cnt[k]++;store.set('cnt',cnt);H.mc[k]=(H.mc[k]||0)+1;
     // Inside a subject: a different kind of question each time, and mostly the longer ones.
     const all=pool.filter(q=>q.c===k),long=all.filter(q=>q.q.length>=50),l=long.length&&Math.random()<.7?long:all,kinds={},seenKinds=store.get('kinds',{});
     for(const q of l)(kinds[kindOf(q)]||=[]).push(q);

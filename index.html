@@ -6,10 +6,10 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="قهوة ٨٤"><meta name="application-name" content="قهوة ٨٤">
 <link rel="preload" href="lalezar-ar.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="game.css?v=12"></head><body><main id="game"><p class="msg">بنجهّز القهوة…</p></main>
-<script src="mqtt.min.js?v=12"></script><script src="nostr.min.js?v=12"></script><script src="art.js?v=12"></script><script src="game.js?v=12"></script>
+<link rel="stylesheet" href="game.css?v=13"></head><body><main id="game"><p class="msg">بنجهّز القهوة…</p></main>
+<script src="mqtt.min.js?v=13"></script><script src="nostr.min.js?v=13"></script><script src="art.js?v=13"></script><script src="game.js?v=13"></script>
 <script>{
 const t=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('ws'):null,root=document.getElementById('game');
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
-const load=n=>fetch('questions.json?v=12',{signal:AbortSignal.timeout?.(30000)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(q=>startGame(root,{questions:q,online:true,test:t})).catch(e=>{if(e instanceof TypeError&&root.querySelector('#pname'))throw e;if(n)return setTimeout(load,2000,n-1);root.innerHTML='<p class="msg">الأسئلة محمّلتش، غالبًا النت ضعيف.</p><button class="go" onclick="location.reload()">جرّب تاني</button>'});load(3);
+const load=n=>fetch('questions.json?v=13',{signal:AbortSignal.timeout?.(30000)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(q=>startGame(root,{questions:q,online:true,test:t})).catch(e=>{if(e instanceof TypeError&&root.querySelector('#pname'))throw e;if(n)return setTimeout(load,2000,n-1);root.innerHTML='<p class="msg">الأسئلة محمّلتش، غالبًا النت ضعيف.</p><button class="go" onclick="location.reload()">جرّب تاني</button>'});load(3);
 }</script></body></html>
