@@ -1,6 +1,6 @@
 // قهوة ٨٤ — the host's phone runs the match; every other phone shows the state it sends.
 // The transport is a public MQTT relay: <base>/s carries the host's state, <base>/p carries players' messages.
-const CATS={ahly:['الأهلي','#d92b1f'],zamalek:['الزمالك','#ffffff'],local:['دوري وكاس','#2f9e58'],egypt:['منتخب مصر','#1d1d1d'],film:['أفلام','#ffd43b'],stars:['عادل وزكي','#7a3fb0'],dir:['حكاية وإفيه','#ff8a2b'],song:['أغاني','#e8468c'],tv:['مسرح وتلفزيون','#2a62d9'],pol:['سياسة ووزرا','#8a5a34'],lit:['أدب وكتب','#0f9bb0'],sport:['رياضة وعالم','#c9f05a'],geo:['بلدنا','#4b57c9'],days:['أيام زمان','#f7b7c8']};
+const CATS={ahly:['الأهلي','#d92b1f'],zamalek:['الزمالك','#ffffff'],local:['دوري وكاس','#2f9e58'],egypt:['منتخب مصر','#1d1d1d'],film:['أفلام','#ffd43b'],stars:['نجوم وأدوار','#7a3fb0'],dir:['حكاية وإفيه','#ff8a2b'],song:['أغاني','#e8468c'],tv:['مسرح وتلفزيون','#2a62d9'],pol:['سياسة ووزرا','#8a5a34'],lit:['أدب وكتب','#0f9bb0'],sport:['رياضة وعالم','#c9f05a'],geo:['بلدنا','#4b57c9'],days:['أيام زمان','#f7b7c8']};
 const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='on'?e.addEventListener('click',v):a in e&&a!=='style'?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('q84.'+k));return v==null||(Array.isArray(d)&&!Array.isArray(v))?d:v}catch{return d}},set(k,v){const w=()=>localStorage.setItem('q84.'+k,JSON.stringify(v));try{w()}catch{try{for(const x of ['kinds',k])localStorage.removeItem('q84.'+x);w()}catch{}}}};
@@ -10,12 +10,15 @@ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mq
   // These run on the normal web port (443), so they also work on phone networks and office wifi that block everything else.
   RELAYS=['wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://nostr.bitcoiner.social'];
 const T=20000,MAX=15,MIN=2,KEYS=Object.keys(CATS),FAM={ahly:1,zamalek:1,local:1,egypt:1,sport:1,film:2,stars:2,dir:2,tv:2},
-  kindOf=q=>q.q.replace(/"[^"]*"|\d[\d-]*/g,'').trim().split(/\s+/).slice(0,3).join(' '),STEP=360/KEYS.length;
+  kindOf=q=>q.q.replace(/"[^"]*"|\d[\d-]*/g,'').trim().split(/\s+/).slice(0,3).join(' '),
+  // Which subjects are on the wheel. Few subjects are repeated round it, so it still looks and turns like a wheel.
+  known=a=>Array.isArray(a)?KEYS.filter(k=>a.includes(k)):KEYS,slices=a=>{const o=[...a];while(a.length&&o.length<6)o.push(...a);return o},onWheel=S=>{const w=Array.isArray(S?.wk)?S.wk.filter(k=>CATS[k]):[];return w.length?w:KEYS};
 
-function wheelSVG(){
+function wheelSVG(ks){
+  const STEP=360/ks.length;
   const P=(a,r)=>[200+r*Math.sin(a*Math.PI/180),200-r*Math.cos(a*Math.PI/180)].map(n=>n.toFixed(1)).join(' ');
-  const segs=KEYS.map((k,i)=>{const[n,c]=CATS[k],a=i*STEP,m=a+STEP/2,dark=['#ffffff','#ffd43b','#ff8a2b','#c9f05a','#f7b7c8'].includes(c);
-    return `<path d="M200 200L${P(a,176)}A176 176 0 0 1 ${P(a+STEP,176)}Z" fill="${c}" stroke="#063f46" stroke-width="3"/><g transform="rotate(${m} 200 200)"><svg x="180" y="29" width="40" height="40" viewBox="0 0 64 64">${ICON[k]}</svg></g><text transform="rotate(${m-90} 200 200)${i>=KEYS.length/2?' rotate(180 283 200)':''}" x="283" y="205" text-anchor="middle" font-size="${n.length>9?13.5:17}" font-family="Lalezar,Tahoma" fill="${dark?'#08262a':'#fff'}">${n}</text>`}).join('');
+  const segs=ks.map((k,i)=>{const[n,c]=CATS[k],a=i*STEP,m=a+STEP/2,dark=['#ffffff','#ffd43b','#ff8a2b','#c9f05a','#f7b7c8'].includes(c);
+    return `<path d="M200 200L${P(a,176)}A176 176 0 0 1 ${P(a+STEP,176)}Z" fill="${c}" stroke="#063f46" stroke-width="3"/><g transform="rotate(${m} 200 200)"><svg x="180" y="29" width="40" height="40" viewBox="0 0 64 64">${ICON[k]}</svg></g><text transform="rotate(${m-90} 200 200)${i>=ks.length/2?' rotate(180 283 200)':''}" x="283" y="205" text-anchor="middle" font-size="${n.length>8?(ks.length>10?13.5:16):ks.length>10?17:20}" font-family="Lalezar,Tahoma" fill="${dark?'#08262a':'#fff'}">${n}</text>`}).join('');
   const bulbs=Array.from({length:20},(_,i)=>`<circle cx="${P(i*18,188).split(' ')[0]}" cy="${P(i*18,188).split(' ')[1]}" r="4.5" fill="${i%2?'#fff':'#ffd43b'}"/>`).join('');
   return `<svg viewBox="0 0 400 412" role="img" aria-label="عجلة المجالات"><ellipse cx="200" cy="214" rx="198" ry="197" fill="#063f46"/><circle cx="200" cy="200" r="199" fill="#ff4a30"/>${bulbs}<g class="rot">${segs}</g><circle cx="200" cy="200" r="36" fill="#fff"/><circle cx="200" cy="200" r="30" fill="#ff4a30"/><text x="200" y="212" text-anchor="middle" font-size="32" font-family="Lalezar,Tahoma" fill="#fff">٨٤</text><path class="ptr" d="M184 0h32l-16 32z" fill="#fff" stroke="#063f46" stroke-width="4" stroke-linejoin="round"/></svg>`}
 
@@ -100,20 +103,24 @@ function startGame(root,{questions,online,test}){
   }
   // Only people who were at the table when the question came out, and are still connected, are waited for.
   const allIn=()=>S.ps.filter(p=>live(p)&&(!H.in||H.in.includes(p.id))).every(p=>H.ans[p.id]);
-  function spin(){
+  function spin(again=0){
+    if((S.round===1&&!again)||!Array.isArray(H.asked))H.asked=[];
     // A subject that ran out starts over by itself.
     const flagged=store.get('flag',{}),u0=new Set(H.used),out=KEYS.filter(k=>{const a=questions.filter(q=>q.c===k&&!flagged[q.id]);return a.length&&a.every(q=>u0.has(q.id))});if(out.length){const back=new Set(questions.filter(q=>out.includes(q.c)).map(q=>q.id));H.used=H.used.filter(i=>!back.has(i))}
-    const used=new Set([...H.used,...Object.keys(store.get('flag',{}))]),gs=new Set(H.groups),pool=questions.filter(q=>!used.has(q.id)&&!gs.has(q.g));
-    let cats=KEYS.filter(k=>pool.some(q=>q.c===k));
-    if(!cats.length){H.used=[];H.groups=[];return spin()}
+    const used=new Set([...H.used,...(again>2?[]:Object.keys(store.get('flag',{})))]),gs=new Set(H.groups),pool=questions.filter(q=>!used.has(q.id)&&!gs.has(q.g)&&(again>2||!H.asked.includes(q.id)));
+    const sel=KEYS.filter(k=>onWheel(S).includes(k));let cats=sel.filter(k=>pool.some(q=>q.c===k));
+    if(!cats.length){ // everything in the chosen subjects was asked: start them over, and as a last resort take reported questions too
+      const mineQ=new Set(questions.filter(q=>sel.includes(q.c)).map(q=>q.id));
+      if(again>2)return;H.groups=[];if(again)H.used=H.used.filter(i=>!mineQ.has(i));return spin(again+1)}
     // A truly random wheel with a limit: a subject may come back while others have not come yet, but never twice running,
     // never more than twice in a short match, and never two turns further ahead than the subject that came least.
     // The counts are kept between matches, so whatever was missed tonight is likelier next time.
     if(S.round===1||!H.mc)H.mc={};
     const st=store.get('cnt',{}),num=x=>Number.isFinite(x)&&x>0?x:0,lo=Math.min(...cats.map(k=>num(st[k]))),cnt={};for(const k of KEYS)cnt[k]=Math.min(2,Math.max(0,num(st[k])-lo));
-    const cap=S.rounds<=15?2:Math.ceil(S.rounds/14)+1,free=cats.filter(k=>k!==S.cat),ok=free.filter(k=>cnt[k]<2&&(H.mc[k]||0)<cap),from=ok.length?ok:free.length?free:cats;
-    const ws=from.map(k=>(cnt[k]?1:2)*(FAM[k]&&FAM[k]===FAM[S.cat]?.4:1));let r=Math.random()*ws.reduce((a,b)=>a+b,0),at=0;while(at<from.length-1&&(r-=ws[at])>0)at++;
-    const k=from[at];cnt[k]++;store.set('cnt',cnt);H.mc[k]=(H.mc[k]||0)+1;
+    // With two or three subjects the same one may come twice running (never three times), otherwise the wheel would be predictable.
+    const few=sel.length<=3,cap=sel.length>=8&&S.rounds<=15?2:Math.ceil(S.rounds/sel.length)+1,free=cats.filter(k=>k!==S.cat||(few&&H.two!==k)),miss=cats.some(k=>!H.mc[k]),ok=free.filter(k=>!(miss&&H.mc[k]>2)&&cnt[k]<2&&(H.mc[k]||0)<cap),from=ok.length?ok:free.length?free:cats;
+    const ws=from.map(k=>(cnt[k]&&!few?1:2)*(sel.length>5&&FAM[k]&&FAM[k]===FAM[S.cat]?.4:1));let r=Math.random()*ws.reduce((a,b)=>a+b,0),at=0;while(at<from.length-1&&(r-=ws[at])>0)at++;
+    const k=from[at];cnt[k]++;store.set('cnt',cnt);H.mc[k]=(H.mc[k]||0)+1;H.two=S.round>1&&k===S.cat?k:null;
     // Inside a subject: a different kind of question each time, and mostly the longer ones.
     const all=pool.filter(q=>q.c===k),long=all.filter(q=>q.q.length>=50),l=long.length&&Math.random()<.7?long:all,kinds={},seenKinds=store.get('kinds',{});
     for(const q of l)(kinds[kindOf(q)]||=[]).push(q);
@@ -121,9 +128,9 @@ function startGame(root,{questions,online,test}){
     if(fresh.length)ks=fresh;else{const last=old[old.length-1];if(ks.length>1)ks=ks.filter(x=>x!==last);old.length=0}
     const wt=ks.map(x=>Math.sqrt(kinds[x].length));let u=Math.random()*wt.reduce((a,b)=>a+b,0),n=0;while(n<ks.length-1&&(u-=wt[n])>0)n++;
     const q=kinds[ks[n]][Math.floor(Math.random()*kinds[ks[n]].length)];seenKinds[k]=[...old,ks[n]];store.set('kinds',seenKinds);
-    H.used.push(q.id);H.groups.push(q.g);store.set('used',H.used.slice(-6000));
+    H.used.push(q.id);H.asked.push(q.id);H.groups.push(q.g);store.set('used',H.used.slice(-6000));
     const opts=shuffle(q.a);H.q=q;H.right=opts.indexOf(q.a[0]);H.next={q:q.q,a:opts,id:q.id};H.ans={};
-    const target=360-(KEYS.indexOf(k)+.2+Math.random()*.6)*STEP;
+    const wk=onWheel(S),spots=wk.map((x,i)=>x===k?i:-1).filter(i=>i>=0),target=360-(spots[Math.floor(Math.random()*spots.length)]+.2+Math.random()*.6)*360/wk.length;
     S.rot=Math.ceil(S.rot/360)*360+1440+target;S.cat=k;S.ph='spin';H.due=Date.now()+5900;push()}
   function ask(){S.ph='q';S.q=H.next;S.dn=[];S.rev=null;H.in=S.ps.map(p=>p.id);H.lax=false;H.at=Date.now();H.due=H.at+T+2500;push()}
   function reveal(){
@@ -131,6 +138,7 @@ function startGame(root,{questions,online,test}){
     S.rev={right:H.right,got};S.ph='rev';H.due=Date.now()+9500;push()}
   function next(){
     if(S.round>=S.rounds){S.ph='end';H.due=0;push();return}
+    if(!S.round){const c=known(S.cats);if(!c.length)return;S.wk=slices(c)}
     if(!S.round)for(const p of S.ps)if(p.d==null)p.d=freeDrink();
     S.round++;let n=S.ps.length;do S.turn=(S.turn+1)%S.ps.length;while(--n>0&&!live(S.ps[S.turn]));
     S.ph='turn';H.due=Date.now()+20000;push()}
@@ -143,7 +151,7 @@ function startGame(root,{questions,online,test}){
   async function host(resume){
     clearInterval(ticker);isHost=true;let err;if(!solo)show(el('p',{className:'msg'},'بنفتح الترابيزة…'));
     if(resume){code=resume.code;S=resume.S;H=resume.H;H.seen={};S.v+=1000}
-    else{S={v:0,m:Date.now(),ph:'lobby',ps:[{id:me.id,n:me.n,d:null,sc:0,ok:0}],turn:-1,round:0,rounds:+store.get('rounds',15),rot:0,dn:[]};H={seen:{},used:store.get('used',[]),groups:[],ans:{},due:0}}
+    else{S={v:0,m:Date.now(),ph:'lobby',ps:[{id:me.id,n:me.n,d:null,sc:0,ok:0}],turn:-1,round:0,rounds:+store.get('rounds',15),cats:known(store.get('cats',KEYS)),rot:0,dn:[]};if(!S.cats.length)S.cats=KEYS;H={seen:{},used:store.get('used',[]),groups:[],ans:{},due:0}}
     if(!solo){
       if(!resume)code=Array.from({length:5},()=>'2345679'[Math.floor(Math.random()*7)]).join('');
       try{net=await connect(code,true)}catch(e){err=e}}
@@ -164,14 +172,14 @@ function startGame(root,{questions,online,test}){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)awake()});
 
   // ---------- screens
-  let lastRx=0,boardOf='',offOf='',timers=[];
+  let lastRx=0,boardOf='',catOf='',catOpen=false,offOf='',timers=[];
   // Screen readers and keyboards follow the new screen instead of falling back to the top of the page.
   const focusOn=q=>{const e=root.querySelector(q);if(!e)return;if(e.tagName!=='BUTTON')e.tabIndex=-1;e.focus({preventScroll:true})};
   const later=(f,ms)=>timers.push(setTimeout(f,ms));
   const html=(t,p,h,f)=>{const e=el(t,p);e.innerHTML=h;f?.(e);return e};
   const dk=(p,o={})=>html('span',{className:'dw'},drink(p?.d,o));
   const names=ps=>ps.map(p=>p.n).join(' و');
-  const wheel=()=>{const d=el('div',{className:'wheel'});d.innerHTML=wheelSVG();return d};
+  const wheel=()=>{const d=el('div',{className:'wheel'});d.innerHTML=wheelSVG(onWheel(S));return d};
   const sndBtn=()=>{const b=el('button',{className:'snd',on:()=>{snd.toggle();lab()}}),lab=()=>{b.innerHTML=`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${snd.on?'<path d="M16 9q3 3 0 6M18.5 6.500q5.500 5.500 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>':'<path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;b.setAttribute('aria-label',snd.on?'اقفل الصوت':'شغّل الصوت')};lab();return b};
   const nameField=()=>el('div',{},el('label',{htmlFor:'pname'},'اسمك أو اسم الدلع'),el('input',{id:'pname',maxLength:16,value:me.n,autocomplete:'off',placeholder:'مثلًا: الكابتن'}));
   const takeName=()=>{const i=root.querySelector('#pname');if(!i)return false;const n=i.value.trim();if(!n){i.focus();i.placeholder='اكتب اسمك الأول';return false}me.n=n;store.set('me',me);return true};
@@ -181,6 +189,21 @@ function startGame(root,{questions,online,test}){
     return el('div',{className:'card'},el('h2',{className:'pt'},mine.d==null?'اختار مشروبك':'مشروبك: '+drinkName(mine)),el('p',{className:'sub ps0'},'كل مشروب لواحد بس، واللي يسبق ياخده.'),
       el('div',{className:'pks',role:'group','aria-label':'المشاريب'},...DRINKS.map((x,i)=>{const o=S.ps.find(p=>p.d===i),my=o===mine;
         return html('button',{type:'button',className:'pk'+(o&&!my?' taken':''),disabled:!!o&&!my,'aria-pressed':String(my),'aria-label':x+(o&&!my?'، أخده '+o.n:''),on:()=>{if(my)return;snd.play('pick');buzz(12);act({t:'d',d:i})}},drink(i)+'<b></b><small></small>',b=>{b.querySelector('b').textContent=x;b.querySelector('small').textContent=o&&!my?o.n:''})})))}
+  const startBtn=()=>{const few=S.ps.length<MIN,none=!known(S.cats).length;
+    return el('button',{id:'start',className:'go',disabled:few||none,on:next},few?`مستنيين ${ar(MIN-S.ps.length)} كمان`:none?'اختار مجال واحد على الأقل':'ابدأ الماتش')};
+  // The subjects list: the host opens it and picks; everyone else sees what was picked.
+  function catBox(){
+    const c=known(S.cats),n=c.length,all=n===KEYS.length;catOf=c.join();
+    const sum=all?'كله':!n?'مفيش مجال متختار':n<=3?c.map(k=>CATS[k][0]).join('، '):ar(n)+(n<=10?' مجالات':' مجال');
+    if(!isHost)return el('div',{className:'card cats',id:'cats'},el('h2',{className:'pt'},'مجالات العجلة'),el('p',{className:'sub ps0'},all?'كل المجالات على العجلة.':c.map(k=>CATS[k][0]).join('، ')||'صاحب الترابيزة لسه بيختار.'));
+    const set=a=>{S.cats=KEYS.filter(k=>a.includes(k));if(S.cats.length)store.set('cats',S.cats);snd.play('pick');push()};
+    const box=(id,on,name,pic,f)=>html('button',{type:'button',className:'ck'+(id==='all'?' all':''),role:'checkbox','aria-checked':on,'data-k':id,on:f},`<i class="bx" aria-hidden="true"></i>${pic}<span></span>`,b=>{b.querySelector('span').textContent=name});
+    const list=el('div',{className:'cl',id:'catlist',role:'group','aria-label':'مجالات العجلة',hidden:!catOpen},
+      box('all',all?'true':n?'mixed':'false',all?'كله متختار':'اختار كله','',()=>set(all?[]:KEYS)),...KEYS.map(k=>box(k,String(c.includes(k)),CATS[k][0],icon(k),()=>{const now=known(S.cats);set(now.includes(k)?now.filter(x=>x!==k):[...now,k])})));
+    const dd=el('button',{type:'button',className:'dd','data-k':'dd','aria-expanded':String(catOpen),'aria-controls':'catlist',on:()=>{catOpen=!catOpen;list.hidden=!catOpen;dd.setAttribute('aria-expanded',String(catOpen))}},el('span',{},el('small',{},'مجالات العجلة'),el('b',{},sum)),el('i',{className:'ar','aria-hidden':'true'}));
+    return el('div',{className:'card cats',id:'cats'},dd,list)}
+  // Only this card changes when a subject is ticked, so nobody loses a tap on their drink.
+  function catRefresh(){const f=document.activeElement?.closest?.('#cats [data-k]')?.dataset.k;root.querySelector('#cats')?.replaceWith(catBox());root.querySelector('#start')?.replaceWith(startBtn());if(f)root.querySelector(`#cats [data-k="${f}"]`)?.focus({preventScroll:true})}
   // Phone share sheet (WhatsApp and the rest); where there is none, the text is copied instead.
   function sendBtn(label,text,url,cls=''){
     const b=el('button',{type:'button',className:cls,on:async()=>{const t=text+' '+url;
@@ -225,13 +248,18 @@ function startGame(root,{questions,online,test}){
   function showRx(){const r=S.rx;if(!r||r.k===lastRx)return;lastRx=r.k;if(!RX[r.e])return;
     const p=S.ps.find(x=>x.id===r.id);if(!p)return;const b=el('div',{className:'bub',style:`--x:${8+(r.k*37)%50}%`},dk(p,{mood:'wow',steam:false}),el('span',{},el('small',{},p.n),RX[r.e]));fxLayer().append(b);snd.play('pop');setTimeout(()=>b.remove(),2600)}
   const spinFx=(w,g)=>{ // the pointer ticks over every slice
-    let prev=-1;const t0=performance.now(),pt=w.querySelector('.ptr');const f=()=>{if(performance.now()-t0>4300||!g.isConnected)return;const m=new DOMMatrix(getComputedStyle(g).transform),a=(Math.atan2(m.b,m.a)*180/Math.PI+360)%360,k=Math.floor(a/STEP);if(k!==prev){if(prev>=0){snd.play('tick');pt?.animate?.([{transform:'rotate(-16deg)'},{transform:'none'}],{duration:110})}prev=k}requestAnimationFrame(f)};if(!calm())f();
+    const STEP=360/onWheel(S).length;    let prev=-1;const t0=performance.now(),pt=w.querySelector('.ptr');const f=()=>{if(performance.now()-t0>4300||!g.isConnected)return;const m=new DOMMatrix(getComputedStyle(g).transform),a=(Math.atan2(m.b,m.a)*180/Math.PI+360)%360,k=Math.floor(a/STEP);if(k!==prev){if(prev>=0){snd.play('tick');pt?.animate?.([{transform:'rotate(-16deg)'},{transform:'none'}],{duration:110})}prev=k}requestAnimationFrame(f)};if(!calm())f();
     const c=S.cat,r=S.round;later(()=>{if(!S||S.ph!=='spin'||S.round!==r)return;snd.play('land');buzz(30);const o=html('div',{className:'land',style:`--c:${CATS[c][1]}`,role:'status'},icon(c));o.append(el('div',{className:'big'},CATS[c][0]));w.append(o)},calm()?200:4250)};
+  // A finger is on the screen: hold the lobby still until it lifts, or the button under it would be swapped and the tap lost.
+  let held=0,heldT=0;
+  addEventListener('pointerdown',()=>{held=Date.now()},true);
+  for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{held=0;if(heldT){clearTimeout(heldT);heldT=setTimeout(()=>{heldT=0;if(S)draw()},60)}},true);
   function draw(){
+    if(held&&S?.ph==='lobby'&&shown.startsWith('lobby')&&Date.now()-held<1500){if(!heldT)heldT=setTimeout(()=>{heldT=0;if(S)draw()},1500);return}
     if(!S)return;showRx();
     const turn=S.ps[S.turn],myTurn=turn?.id===me.id,joined=S.ps.some(p=>p.id===me.id);
     const offs=S.ps.map(p=>p.off||0).join(),pj=JSON.stringify(S.ps),key=S.ph==='lobby'?'lobby'+pj:[S.m,S.ph,S.round,S.turn,joined].join();
-    if(key===shown){if(S.ph==='q')tray();else if((S.ph==='turn'||S.ph==='spin')&&pj!==boardOf){boardOf=pj;root.querySelector('.bd')?.replaceWith(board())}else if(S.ph==='rev'&&offs!==offOf){offOf=offs;root.querySelector('.bd')?.replaceWith(board(false,true))}return}offOf=offs;
+    if(key===shown){if(S.ph==='lobby'){if(catOf!==known(S.cats).join())catRefresh()}else if(S.ph==='q')tray();else if((S.ph==='turn'||S.ph==='spin')&&pj!==boardOf){boardOf=pj;root.querySelector('.bd')?.replaceWith(board())}else if(S.ph==='rev'&&offs!==offOf){offOf=offs;root.querySelector('.bd')?.replaceWith(board(false,true))}return}offOf=offs;
     boardOf=pj;
     const was=shown;shown=key;cancelAnimationFrame(raf);if(S.ph!=='lobby'||!was.startsWith('lobby')){timers.forEach(clearTimeout);timers=[]}
     if(!joined&&!isHost&&S.ps.length>=MAX){show(el('p',{className:'msg'},'الترابيزة كملت ١٥ لاعب.'));return}
@@ -239,17 +267,18 @@ function startGame(root,{questions,online,test}){
       const n0=+root.dataset.seats||0;if(n0&&S.ps.length>n0)snd.play('join');root.dataset.seats=S.ps.length;
       const cp=sendBtn('ابعت الدعوة للشلة','يلا على قهوة ٨٤! ادخل الترابيزة من هنا:',invite());
       const empty=Math.max(0,MIN-S.ps.length);
+      const oc=root.querySelector('#cats'),keep=oc&&catOf===known(S.cats).join()?oc:null,fk=document.activeElement?.closest?.('#cats [data-k]')?.dataset.k;
       show(el('div',{className:'row2'},el('h1',{},'الترابيزة'),sndBtn()),el('div',{className:'card stack2'},el('div',{className:'big code'},ar(code)),cp,
         el('p',{className:'sub'},isHost?'خلّي الصفحة دي مفتوحة طول الماتش، موبايلك هو اللي بيدير اللعبة.':'مستنيين صاحب الترابيزة يبدأ.')),
-        picker(),el('div',{className:'table'},el('ul',{className:'ps seats'},...S.ps.map((p,i)=>el('li',{className:(p.id===me.id?'me ':'')+(p.off?'off ':'')+(i>=n0?'new':'')},dk(p,{mood:p.off?'off':'ok'}),el('b',{},p.n),el('small',{},drinkName(p)),isHost&&p.id!==me.id?el('button',{className:'kick','aria-label':'شيل '+p.n,on:()=>{if(confirm(`نشيل ${p.n} من الترابيزة؟`)){(H.ban||=[]).push(p.id);S.ps=S.ps.filter(x=>x.id!==p.id);push()}}},'×'):'')),...Array.from({length:empty},()=>el('span',{className:'seat','aria-hidden':'true'},'كرسي فاضي')))),
-        isHost?el('button',{className:'go',disabled:S.ps.length<MIN,on:next},S.ps.length<MIN?`مستنيين ${ar(MIN-S.ps.length)} كمان`:'ابدأ الماتش'):null,lost());return}
+        keep||catBox(),picker(),el('div',{className:'table'},el('ul',{className:'ps seats'},...S.ps.map((p,i)=>el('li',{className:(p.id===me.id?'me ':'')+(p.off?'off ':'')+(i>=n0?'new':'')},dk(p,{mood:p.off?'off':'ok'}),el('b',{},p.n),el('small',{},drinkName(p)),isHost&&p.id!==me.id?el('button',{className:'kick','aria-label':'شيل '+p.n,on:()=>{if(confirm(`نشيل ${p.n} من الترابيزة؟`)){(H.ban||=[]).push(p.id);S.ps=S.ps.filter(x=>x.id!==p.id);push()}}},'×'):'')),...Array.from({length:empty},()=>el('span',{className:'seat','aria-hidden':'true'},'كرسي فاضي')))),
+        isHost?startBtn():null,lost());if(fk)root.querySelector(`#cats [data-k="${fk}"]`)?.focus({preventScroll:true});return}
     root.dataset.seats='';
     if(S.ph==='turn'||S.ph==='spin'){
       let w=root.querySelector('.wheel.g');
       const m=el('div',{className:'who',id:'tm'},dk(turn,{mood:S.ph==='spin'?'wow':'ok'}),el('span',{},S.ph==='spin'?`${turn?.n||''} لف العجلة…`:myTurn?'دورك، لف العجلة':`الدور على ${turn?.n||''}`));
       const b=S.ph==='turn'&&(myTurn||isHost)?el('button',{id:'sp',className:'go',on:()=>{snd.play('pick');myTurn?act({t:'spin'}):spin()}},myTurn?'لف العجلة':`لف مكان ${turn.n}`):null;
       const from=root.dataset.rot||0;
-      if(!w){w=wheel();w.classList.add('g')}w.querySelector('.land')?.remove();
+      if(!w||w.dataset.k!==onWheel(S).join()){w=wheel();w.dataset.k=onWheel(S).join();w.classList.add('g')}w.querySelector('.land')?.remove();
       show(top(),m,w,b||'',solo?'':board(),lost()||'');
       const g=w.querySelector('.rot');
       g.style.transition='none';g.style.transform=`rotate(${from}deg)`;g.getBoundingClientRect();
