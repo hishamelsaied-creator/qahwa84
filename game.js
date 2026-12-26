@@ -10,7 +10,9 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],
   // These run on the normal web port (443), so they also work on phone networks and office wifi that block everything else.
   RELAYS=['wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://nostr.bitcoiner.social'];
-const T=20000,MAX=15,MIN=2,KEYS=Object.keys(CATS),FAM={ahly:1,zamalek:1,local:1,egypt:1,sport:1,film:2,stars:2,dir:2,tv:2},
+// Seconds to answer, and the extra points for a right answer given almost at once.
+const BONUS=ms=>ms<=3000?100:ms<=5000?50:0;
+const T=12000,MAX=15,MIN=2,KEYS=Object.keys(CATS),FAM={ahly:1,zamalek:1,local:1,egypt:1,sport:1,film:2,stars:2,dir:2,tv:2},
   kindOf=q=>q.q.replace(/"[^"]*"|\d[\d-]*/g,'').trim().split(/\s+/).slice(0,3).join(' '),
   // Which subjects are on the wheel. Few subjects are repeated round it, so it still looks and turns like a wheel.
   known=a=>Array.isArray(a)?KEYS.filter(k=>a.includes(k)):KEYS,slices=a=>{const o=[...a];while(a.length&&o.length<6)o.push(...a);return o},onWheel=S=>{const w=Array.isArray(S?.wk)?S.wk.filter(k=>CATS[k]):[];return w.length?w:KEYS};
@@ -146,19 +148,21 @@ function startGame(root,{questions,online,test}){
     const opts=shuffle(q.a);H.q=q;H.right=opts.indexOf(q.a[0]);H.next={q:q.q,a:opts,id:q.id};H.ans={};
     const wk=onWheel(S),spots=wk.map((x,i)=>x===k?i:-1).filter(i=>i>=0),target=360-(spots[Math.floor(Math.random()*spots.length)]+.2+Math.random()*.6)*360/wk.length;
     S.rot=Math.ceil(S.rot/360)*360+1440+target;S.cat=k;S.ph='spin';H.due=Date.now()+5900;push()}
-  function ask(){S.ph='q';S.q=H.next;S.dn=[];S.rev=null;H.in=S.ps.map(p=>p.id);H.lax=false;H.at=Date.now();H.due=H.at+T+2500;push()}
+  function ask(){S.ph='q';S.q=H.next;S.dn=[];S.rev=null;H.in=S.ps.map(p=>p.id);H.lax=false;H.at=Date.now();H.due=H.at+T+2000;push()}
   function reveal(){
-    const got={};for(const p of S.ps){const a=H.ans[p.id];if(!a||a[0]!==H.right)p.k=0;p.last=0;p.ms=a?a[1]:0;p.st=a?(a[0]===H.right?1:2):0;if(a){const y=a[0]===H.right;p.last=y?100+Math.round(100*(1-a[1]/T)):0;if(y){p.sc+=p.last;p.ok++;p.k=(p.k||0)+1;p.mk=Math.max(p.mk||0,p.k);p.fs=Math.min(p.fs||1e9,p.ms)}else p.wr=(p.wr||0)+1;got[p.id]=a[0]}}
-    S.rev={right:H.right,got};S.ph='rev';H.due=Date.now()+9500;push()}
+    const got={};for(const p of S.ps){const a=H.ans[p.id];if(!a||a[0]!==H.right)p.k=0;p.last=0;p.bn=0;p.ms=a?a[1]:0;p.st=a?(a[0]===H.right?1:2):0;if(a){const y=a[0]===H.right;p.bn=y?BONUS(a[1]):0;p.last=y?100+Math.round(100*(1-a[1]/T))+p.bn:0;if(y){p.sc+=p.last;p.ok++;p.k=(p.k||0)+1;p.mk=Math.max(p.mk||0,p.k);p.fs=Math.min(p.fs||1e9,p.ms)}else p.wr=(p.wr||0)+1;got[p.id]=a[0]}}
+    S.rev={right:H.right,got};S.ph='rev';H.due=Date.now()+8000;push()}
   function next(){
     if(S.round>=S.rounds){S.ph='end';H.due=0;push();return}
     if(!S.round){const c=known(S.cats);if(!c.length)return;S.wk=slices(c)}
     if(!S.round)for(const p of S.ps)if(p.d==null)p.d=freeDrink();
     S.round++;let n=S.ps.length;do S.turn=(S.turn+1)%S.ps.length;while(--n>0&&!live(S.ps[S.turn]));
-    S.ph='turn';H.due=Date.now()+20000;push()}
+    S.ph='turn';H.due=Date.now()+12000;push()}
   let tickAt=0;
   function tick(){
     if(!isHost||!H)return;const now=Date.now();if(tickAt&&now-tickAt>3000&&!document.hidden)grace();tickAt=now;
+    // The host's phone has no network: hold the match, so answers already sent by the others still count.
+    if(navigator.onLine===false&&S.ph!=='lobby'){grace();if(S.ph==='q')H.due=Math.max(H.due,now+9000);return}
     let ch=false;for(const p of S.ps){const off=live(p)?0:1;if((p.off||0)!==off){p.off=off;ch=true}}
     if(H.due&&now>=H.due){H.due=0;({turn:spin,spin:ask,q:reveal,rev:next})[S.ph]?.();return}
     if(ch&&S.ph==='q'&&S.dn.length&&!(H.due-now>0&&H.lax)&&allIn())reveal();else if(ch)push();else if(now-(H.beat||0)>4000){H.beat=now;stamp();net?.state(S)}}
@@ -167,12 +171,12 @@ function startGame(root,{questions,online,test}){
     if(resume){code=resume.code;S=resume.S;H=resume.H;H.seen={};S.v+=1000}
     else{S={v:0,m:Date.now(),ph:'lobby',ps:[{id:me.id,n:me.n,d:null,sc:0,ok:0}],turn:-1,round:0,rounds:+store.get('rounds',15),cats:known(store.get('cats',KEYS)),rot:0,dn:[]};if(!S.cats.length)S.cats=KEYS;H={seen:{},used:store.get('used',[]),groups:[],ans:{},due:0}}
     if(!solo){
-      if(!resume)code=Array.from({length:5},()=>'2345679'[Math.floor(Math.random()*7)]).join('');
+      if(!resume)store.set('last',null);if(!resume)code=Array.from({length:5},()=>'2345679'[Math.floor(Math.random()*7)]).join('');
       try{net=await connect(code,true)}catch(e){err=e}}
     if(err){isHost=false;S=H=null;return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية وافتح الترابيزة من جديد.')}
     lastRx=S.rx?.k||0;if(!solo)history.pushState(null,'',location.href);tickAt=0;if(resume)grace();ticker=setInterval(tick,250);push();solo&&next();awake()}
   // ---------- player
-  function onState(s){if(!s||!Array.isArray(s.ps)||(S&&(s.m<S.m||(s.m===S.m&&s.v<S.v))))return;if(!S)lastRx=s.rx?.k||0;hostSeen=Date.now();S=s;draw()}
+  function onState(s){if(!s||!Array.isArray(s.ps)||(S&&(s.m<S.m||(s.m===S.m&&s.v<S.v))))return;if(!S)lastRx=s.rx?.k||0;hostSeen=Date.now();S=s;const l=store.get('last',null);if(s.ps.some(p=>p.id===me.id))store.set('last',{code,at:Date.now()});else if(l?.code===code)store.set('last',null);draw()}
   async function join(c){
     code=c;isHost=false;show(el('p',{className:'msg'},'بندخلك الترابيزة…'));
     try{net=await connect(c,false)}catch{return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية.')}
@@ -181,7 +185,7 @@ function startGame(root,{questions,online,test}){
     // The host may be in WhatsApp sending invites, with the table paused: keep knocking instead of giving up.
     const my=net;setTimeout(()=>{if(!S&&net===my)show(el('div',{className:'card'},el('h2',{className:'pt'},`بنخبّط على ترابيزة ${ar(c)}`),el('p',{},'لسه مش سامعين رد. خلّي صاحب الترابيزة يرجع لصفحة اللعبة ويسيبها مفتوحة، وهتدخل لوحدك.'),el('p',{},'لو الرقم غلط، ارجع واكتبه تاني.'),el('button',{className:'alt',on:()=>{leave();home('',c)}},'رجوع')))},9000)}
   const act=m=>isHost?onPlayer({id:me.id,...m}):net.send({id:me.id,k:me.k,...m});
-  function leave(keep){clearInterval(ticker);cancelAnimationFrame(raf);net?.end();net=null;S=H=null;isHost=solo=false;shown='';if(!keep)store.set('host',null);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+  function leave(){const over=!S||S.ph==='end';if(!solo&&over){if(isHost)store.set('host',null);else if(S)store.set('last',null)}clearInterval(ticker);cancelAnimationFrame(raf);net?.end();net=null;S=H=null;isHost=solo=false;shown='';if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
   async function awake(){try{await navigator.wakeLock?.request('screen')}catch{}}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)awake()});
 
@@ -238,8 +242,8 @@ function startGame(root,{questions,online,test}){
     return[el('h1',{},'نتايجي'),el('div',{className:'tiles'},t(ar(h.length),'ماتش'),t(ar(h.filter(x=>x.rk===1&&x.n>1).length),'مركز أول'),t(q?ar(Math.round(ok/q*100))+'٪':'٠٪','إجابات صح'),t(Number.isFinite(f)?sec(f):'-','أسرع إجابة')),
       cs.length?el('div',{className:'card'},el('h2',{},'شاطر في إيه؟'),el('ul',{className:'bars'},...cs.map(([k,a,b])=>html('li',{},icon(k),l=>l.append(el('span',{},CATS[k][0]),el('i',{'aria-hidden':'true'},el('u',{style:`width:${Math.round(a/b*100)}%`})),el('small',{},`${ar(a)} من ${ar(b)}`)))))):null,
       h.length?el('div',{className:'card'},el('h2',{},'آخر الماتشات'),el('ul',{className:'hist'},...h.slice(0,12).map(x=>el('li',{},el('b',{},x.rk===1?'الأول':'رقم '+ar(x.rk)),el('span',{},`وسط ${ar(x.n)}. المعلم: ${x.w}`),el('small',{},`${ar(x.sc)} نقطة، `+new Date(x.at).toLocaleDateString('ar-EG',{day:'numeric',month:'long'})))))):null]}
-  const howTo=()=>[el('h1',{},'إزاي نلعب'),el('div',{className:'card'},el('ol',{className:'how big1'},...['واحد بس يفتح ترابيزة، ويبعت الدعوة على الجروب. من ٢ لـ١٥ لاعب، وكل واحد من موبايله.','اللي يدخل بدري يختار مشروبه الأول.','صاحب الترابيزة يختار مجالات العجلة: كله، أو اللي يعجبكم بس.','كل واحد يلف العجلة في دوره، والسؤال بيطلع للكل في نفس اللحظة. معاكم ٢٠ ثانية.','الصح بـ١٠٠ نقطة، وكل ما تجاوب أسرع تاخد لحد ١٠٠ كمان.','الأخير في النقط عليه حساب المشاريب.'].map(t=>el('li',{},t)))),
-    el('div',{className:'card'},el('h2',{},'لو النت قطع'),el('p',{},'افتح اللعبة تاني وهترجع لنفس الماتش. بس صاحب الترابيزة يسيب موبايله مفتوح على اللعبة، لأن موبايله هو اللي بيديرها.')),
+  const howTo=()=>[el('h1',{},'إزاي نلعب'),el('div',{className:'card'},el('ol',{className:'how big1'},...['واحد بس يفتح ترابيزة، ويبعت الدعوة على الجروب. من ٢ لـ١٥ لاعب، وكل واحد من موبايله.','اللي يدخل بدري يختار مشروبه الأول.','صاحب الترابيزة يختار مجالات العجلة: كله، أو اللي يعجبكم بس.','كل واحد يلف العجلة في دوره، والسؤال بيطلع للكل في نفس اللحظة. معاكم ١٢ ثانية.','الصح بـ١٠٠ نقطة، وكل ما تجاوب أسرع تاخد لحد ١٠٠ كمان.','بونص السرعة: صح في أول ٣ ثواني بـ١٠٠ زيادة، وفي أول ٥ ثواني بـ٥٠ زيادة.','الأخير في النقط عليه حساب المشاريب.'].map(t=>el('li',{},t)))),
+    el('div',{className:'card'},el('h2',{},'لو النت قطع'),el('p',{},'افتح اللعبة تاني ودوس «ارجع للترابيزة»، هترجع لمكانك وبنقطك. بس صاحب الترابيزة يسيب موبايله مفتوح على اللعبة، لأن موبايله هو اللي بيديرها.')),
     el('div',{className:'card'},el('h2',{},'منزّلها على الآيفون؟'),el('p',{},'لينك الدعوة بيفتح في Safari مش في الأبلكيشن. افتح القهوة من على الشاشة، واكتب رقم الترابيزة اللي في الدعوة.')),
     el('p',{className:'cred'},`${ar(questions.length)} سؤال. `,el('a',{href:'credits.html'},'أصحاب صور المشاريب'))];
   // The phone's back button. At a table it asks first; a host who goes out can come back to the same match.
@@ -248,14 +252,14 @@ function startGame(root,{questions,online,test}){
     if(S||net){
       const o=/^#r(\d{5})$/.exec(location.hash),other=o&&o[1]!==code?location.hash:null,playing=S&&S.ph!=='lobby'&&S.ph!=='end';
       const yes=sure||confirm(other?'دي دعوة لترابيزة تانية. تسيب الترابيزة دي وتروح لها؟':isHost&&playing?'لو خرجت الماتش هيقف عند الكل لحد ما ترجع. تخرج؟':'تسيب الترابيزة وتخرج؟');
-      if(yes){leave(isHost&&playing&&!sure);sure=false;if(other)history.replaceState(null,'',other);tab='play';home()}
+      if(yes){leave();sure=false;if(other)history.replaceState(null,'',other);tab='play';home()}
       else history.pushState(null,'',isHost?location.pathname+location.search:'#r'+code)}
     else if(tab!=='play'&&root.querySelector('.tabs')){tab='play';home()}});
   const goHome=()=>{sure=true;history.back();setTimeout(()=>{if(sure){sure=false;leave();home()}},500)};
   function home(err,typed){
     if(err)tab='play';
     if(tab!=='play'){timers.forEach(clearTimeout);shown='';show(...(tab==='stats'?stats():howTo()),tabs());return}
-    timers.forEach(clearTimeout);shown='';const m=/^#r(\d{5})$/.exec(location.hash),old=store.get('host',null),res=online&&old&&old.S&&Date.now()-old.at<3*3600e3;
+    timers.forEach(clearTimeout);shown='';const m=/^#r(\d{5})$/.exec(location.hash),old=store.get('host',null),res=online&&old&&old.S&&Date.now()-old.at<3*3600e3,lt=store.get('last',null),back=online&&/^\d{5}$/.test(lt?.code)&&Date.now()-lt.at<3*3600e3&&lt.code!==m?.[1]&&!(res&&old.code===lt.code)?lt.code:null;
     const rounds=el('select',{id:'rounds'},...[10,15,25,40].map(n=>el('option',{value:n,selected:n==store.get('rounds',15)},ar(n)+' سؤال')));
     const go=f=>()=>{if(takeName()){snd.play('pick');store.set('rounds',+rounds.value);f()}};
     const codeIn=el('input',{id:'rcode',inputMode:'numeric',maxLength:5,value:m?m[1]:typed||'',placeholder:'٥ أرقام'});
@@ -263,9 +267,10 @@ function startGame(root,{questions,online,test}){
       err?el('p',{className:'err',role:'alert'},err):null,m?null:installCard(),
       el('div',{className:'card stack2'},nameField(),
         m&&online?el('button',{on:go(()=>join(m[1]))},'ادخل الترابيزة '+ar(m[1])):null,
-        res?el('button',{on:go(()=>host(old))},old.S.ph==='end'?'ارجع لنتيجة الماتش':'كمّل الماتش اللي كان مفتوح'):null,
+        back?el('button',{id:'back',on:go(()=>join(back))},'ارجع للترابيزة '+ar(back)):null,
+        res?el('button',{on:go(()=>host(old))},old.S.ph==='end'?'ارجع لنتيجة الماتش':old.S.ph==='lobby'?'ارجع لترابيزتك '+ar(old.code):'كمّل الماتش اللي كان مفتوح'):null,
         el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rounds'},'عدد الأسئلة'),rounds),
-          online?el('button',{className:m?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
+          online?el('button',{className:m||back||res?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
         online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),sendBtn('ابعت اللعبة لحد','قهوة ٨٤، لعبة أسئلة للشلة: كورة وأفلام وأغاني وسياسة. جرّبها من هنا:',location.origin+location.pathname,'inst go'),m?installCard():null,tabs())}
 
   const ranked=k=>[...S.ps].map((p,i)=>[p,i]).sort((a,b)=>k(b[0])-k(a[0])||a[1]-b[1]).map(x=>x[0]);
@@ -277,7 +282,7 @@ function startGame(root,{questions,online,test}){
     const ps=ranked(p=>p.sc),was=ranked(p=>p.sc-(last?p.last||0:0)),hi=Math.max(1,ps[0].sc);
     const lis=ps.map((p,i)=>{const up=was.indexOf(p)-i,s=el('span',{className:'sc'},ar(p.sc)),f=el('i',{style:`transform:scaleX(${p.sc/hi})`});
       const li=el('li',{className:(p.id===me.id?'me ':'')+(p.off?'off':'')},f,el('span',{className:'rk'},ar(rankOf(p))),dk(p,{mood:p.off?'off':last&&p.st!==1?'sad':'ok',steam:false}),
-        el('div',{className:'nm'},el('b',{},p.n+(p.off?' (فصل)':'')),last||p.k>2?el('div',{className:'pl'},last?(p.st===1?`${sec(p.ms)}  +${ar(p.last)}`:p.st===2?'غلط':'ماجاوبش'):'',p.k>2?el('span',{className:'hot'},`${ar(p.k)} ورا بعض`):''):''),last&&up>0?el('span',{className:'up','aria-label':'طلع '+ar(up)},'▲'+ar(up)):null,s);
+        el('div',{className:'nm'},el('b',{},p.n+(p.off?' (فصل)':'')),last||p.k>2?el('div',{className:'pl'},last?(p.st===1?`${sec(p.ms)}  +${ar(p.last)}`:p.st===2?'غلط':'ماجاوبش'):'',p.k>2?el('span',{className:'hot'},`${ar(p.k)} ورا بعض`):last&&p.bn===100?el('span',{className:'hot'},'صاروخ'):''):''),last&&up>0?el('span',{className:'up','aria-label':'طلع '+ar(up)},'▲'+ar(up)):null,s);
       li._=[p,up,s,f];return li});
     const ul=el('ul',{className:'ps bd'},...lis);
     if(anim&&!calm())requestAnimationFrame(()=>{const h=(lis[0]?.offsetHeight||0)+6;
@@ -340,13 +345,13 @@ function startGame(root,{questions,online,test}){
       const card=el('div',{className:'q',style:`--c:${CATS[S.cat]?.[1]||'#ffd43b'}`},html('span',{className:'qi'},icon(S.cat)),el('span',{className:'qc'},CATS[S.cat]?.[0]||''),el('div',{className:'qt'},ar(S.q.q)));
       const fast=rev?S.ps.filter(x=>x.st===1).sort((a,b)=>a.ms-b.ms)[0]:null;
       show(top(),card,rev?'':el('div',{className:'clock'},g||'',el('div',{className:'bar'},el('i')),el('b',{id:'tl'},ar(T/1000))),
-        rev?el('div',{className:'verdict '+(got==null?'none':won?'yes':'no'),role:'status'},p?dk(p,{mood:won?'wow':'sad'}):'',el('div',{},el('div',{className:'big'},got==null?'الوقت خلص':won?(p.k>2?`${ar(p.k)} صح ورا بعض!`:'صح!'):'غلط'),el('div',{},won?`${ar(p.last)} نقطة، منهم ${ar(p.last-100)} سرعة`:fast&&!solo?`${fast.n} جابها في ${sec(fast.ms)}`:'محدش جابها'))):'',
+        rev?el('div',{className:'verdict '+(got==null?'none':won?'yes':'no'),role:'status'},p?dk(p,{mood:won?'wow':'sad'}):'',el('div',{},el('div',{className:'big'},got==null?'الوقت خلص':won?(p.k>2?`${ar(p.k)} صح ورا بعض!`:p.bn===100?'صاروخ!':'صح!'):'غلط'),el('div',{},won?`${ar(p.last)} نقطة، منهم ${ar(p.last-100-(p.bn||0))} سرعة`+(p.bn?` و${ar(p.bn)} بونص`:''):fast&&!solo?`${fast.n} جابها في ${sec(fast.ms)}`:'محدش جابها'))):'',
         el('div',{className:'ans'},...bs),
         rev?'':el('div',{className:'tray',id:'tray','aria-live':'polite'}),
         rev?rxBar():'',rev&&isHost?el('button',{className:'go nx',on:next},S.round>=S.rounds?'النتيجة النهائية':'اللي بعده'):'',rev?board(was!==key,true):'',
         rev&&joined&&S.q.id?el('button',{className:'flag',on:e=>{e.currentTarget.disabled=true;e.currentTarget.textContent='اتبلّغ عنه، مش هيطلع تاني';act({t:'f',q:S.q.id})}},'السؤال ده غلط'):'',lost()||'');
       if(!rev){tray();const bar=root.querySelector('.bar i'),tl=root.querySelector('#tl'),liq=g?.querySelector('.liq'),max=+(g?.querySelector('.liq rect')?.getAttribute('height')||80)-12;let ls=99;const c=root.querySelector('.clock');
-        const f=()=>{const t=Math.max(0,1-(performance.now()-qStart)/T),s=Math.ceil(t*T/1000);bar.style.transform=`scaleX(${t})`;if(liq)liq.style.transform=`translateY(${((1-t)*max).toFixed(1)}px)`;if(s!==ls){ls=s;tl.textContent=ar(s);if(s<=5&&s>0){c.classList.add('low');if(mine==null)snd.play('low')}}if(t>0)raf=requestAnimationFrame(f);else bs.forEach(b=>b.disabled=true)};f()}
+        const f=()=>{const t=Math.max(0,1-(performance.now()-qStart)/T),s=Math.ceil(t*T/1000);bar.style.transform=`scaleX(${t})`;if(liq)liq.style.transform=`translateY(${((1-t)*max).toFixed(1)}px)`;if(s!==ls){ls=s;tl.textContent=ar(s);if(s<=3&&s>0){c.classList.add('low');if(mine==null)snd.play('low')}}if(t>0)raf=requestAnimationFrame(f);else bs.forEach(b=>b.disabled=true)};f()}
       else if(was!==key){if(won){snd.play('right');buzz([20,40,60]);burst(p.k>2?46:26,.3)}else{snd.play('wrong');buzz(120)}}
       focusOn(rev?'.verdict':'.qt');      window.scrollTo(0,0);return}
     if(S.ph==='end')ending()}
