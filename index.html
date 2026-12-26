@@ -1,15 +1,30 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قهوة ٨٤</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
 <meta property="og:image" content="https://hishamelsaied-creator.github.io/qahwa84/icon-512.png"><meta property="og:url" content="https://hishamelsaied-creator.github.io/qahwa84/"><meta property="og:title" content="قهوة ٨٤"><meta property="og:description" content="لعبة أسئلة للشلة: كورة وأفلام وأغاني وسياسة.">
 <meta name="theme-color" content="#0b7a83">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width:768px) and (device-height:1024px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash-1536x2048.png">
+<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash-1640x2360.png">
 <meta name="apple-mobile-web-app-title" content="قهوة ٨٤"><meta name="application-name" content="قهوة ٨٤">
 <link rel="preload" href="lalezar-ar.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="game.css?v=14"></head><body><main id="game"><p class="msg">بنجهّز القهوة…</p></main>
-<script src="mqtt.min.js?v=14"></script><script src="nostr.min.js?v=14"></script><script src="art.js?v=14"></script><script src="game.js?v=14"></script>
+<link rel="stylesheet" href="game.css?v=15"></head><body><main id="game"><div class="boot"><img src="icon-512.png" alt="" width="132" height="132"><b>قهوة ٨٤</b><p>بنجهّز القهوة…</p></div></main>
+<script src="mqtt.min.js?v=15"></script><script src="nostr.min.js?v=15"></script><script src="art.js?v=15"></script><script src="game.js?v=15"></script>
 <script>{
 const t=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('ws'):null,root=document.getElementById('game');
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
-const load=n=>fetch('questions.json?v=14',{signal:AbortSignal.timeout?.(30000)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(q=>startGame(root,{questions:q,online:true,test:t})).catch(e=>{if(e instanceof TypeError&&root.querySelector('#pname'))throw e;if(n)return setTimeout(load,2000,n-1);root.innerHTML='<p class="msg">الأسئلة محمّلتش، غالبًا النت ضعيف.</p><button class="go" onclick="location.reload()">جرّب تاني</button>'});load(3);
+const load=n=>fetch('questions.json?v=15',{signal:AbortSignal.timeout?.(30000)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(q=>startGame(root,{questions:q,online:true,test:t})).catch(e=>{if(e instanceof TypeError&&root.querySelector('#pname'))throw e;if(n)return setTimeout(load,2000,n-1);root.innerHTML='<p class="msg">الأسئلة محمّلتش، غالبًا النت ضعيف.</p><button class="go" onclick="location.reload()">جرّب تاني</button>'});load(3);
 }</script></body></html>

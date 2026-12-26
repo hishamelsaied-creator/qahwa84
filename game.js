@@ -4,6 +4,7 @@ const CATS={ahly:['الأهلي','#d92b1f'],zamalek:['الزمالك','#ffffff']
 const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='on'?e.addEventListener('click',v):a in e&&a!=='style'?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('q84.'+k));return v==null||(Array.isArray(d)&&!Array.isArray(v))?d:v}catch{return d}},set(k,v){const w=()=>localStorage.setItem('q84.'+k,JSON.stringify(v));try{w()}catch{try{for(const x of ['kinds',k])localStorage.removeItem('q84.'+x);w()}catch{}}}};
+const html=(t,p,h,f)=>{const e=el(t,p);e.innerHTML=h;f?.(e);return e};
 const sec=ms=>ar((ms/1000).toFixed(1)).replace('.','٫')+' ث';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],
@@ -27,15 +28,28 @@ let askInstall=null;const onInstall=new Set();
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();askInstall=e;onInstall.forEach(f=>f())});
 addEventListener('appinstalled',()=>{askInstall=null;onInstall.forEach(f=>f(true))});
 const isApp=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
-function installBtn(){
+const TI={play:'<path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M9 3v3M13 3v3"/>',stats:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5a3 3 0 0 0 3 5M16 5h3a3 3 0 0 1-3 5M12 13v4M8 20h8"/>',how:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 17v.01"/>',share:'<path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/>',down:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'};
+const ti=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI[n]}</svg>`;
+if(isApp())document.documentElement.classList.add('app');
+// A sheet that slides up from the bottom, like in any phone app.
+function sheet(title,...k){
+  const d=el('dialog',{className:'sheet','aria-label':title}),x=()=>{d.close?.();d.remove()};
+  d.append(el('h2',{},title),...k,el('button',{type:'button',className:'alt go',on:x},'تمام'));d.addEventListener('click',e=>{if(e.target===d)x()});d.addEventListener('cancel',()=>setTimeout(()=>d.remove()));document.body.append(d);d.showModal?d.showModal():d.setAttribute('open','');return d}
+function installCard(){
   if(isApp()||!document.querySelector('link[rel=manifest]'))return null;
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),phone=ios||/Android/.test(navigator.userAgent);
-  const box=el('div',{}),how=el('ol',{className:'how',hidden:true},...(ios?['دوس زرار المشاركة في المتصفح (مربع طالع منه سهم).','انزل واختار «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).','دوس «إضافة»، والقهوة هتبقى جنب تطبيقاتك.']:['افتح قايمة المتصفح (التلات نقط).','اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».']).map(t=>el('li',{},t)));
-  const b=el('button',{type:'button',className:'inst go','aria-expanded':'false',on:async()=>{if(askInstall){const p=askInstall;askInstall=null;p.prompt();const c=await p.userChoice.catch(()=>null);if(c?.outcome==='accepted')box.hidden=true;return}how.hidden=!how.hidden;b.setAttribute('aria-expanded',String(!how.hidden))}},'نزّلها تطبيق على موبايلك');
-  const f=done=>{box.hidden=!!done||!(phone||askInstall)};onInstall.clear();onInstall.add(f);f();box.append(b,how);return box}
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),phone=ios||/Android/.test(ua),inapp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/.test(ua);
+  const step=(h,p)=>html('li',{},h,l=>{l.append(p)});
+  const how=()=>inapp?sheet('افتحها في المتصفح الأول',el('p',{},`إنت فاتح اللعبة من جوه أبلكيشن تاني. انسخ اللينك وافتحه في ${ios?'Safari':'Chrome'}، وبعدين دوس «نزّل».`),el('button',{type:'button',className:'go',on:async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(location.origin+location.pathname);b.textContent='اتنسخ'}catch{b.textContent=location.origin+location.pathname}}},'انسخ اللينك'))
+    :ios?sheet('نزّلها على الآيفون',el('ol',{className:'how'},step(`<i>${ti('share')}</i>`,'دوس على علامة المشاركة تحت. لو مش شايفها هتلاقيها جوه التلات نقط.'),el('li',{},'انزل واختار «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).'),el('li',{},'دوس «إضافة». هتلاقي القهوة جنب أبلكيشناتك، افتحها من هناك.')))
+    :sheet('نزّلها على موبايلك',el('ol',{className:'how'},el('li',{},'افتح التلات نقط اللي فوق في المتصفح.'),el('li',{},'اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'),el('li',{},'هتلاقي القهوة جنب أبلكيشناتك، افتحها من هناك.')));
+  const b=el('button',{type:'button',className:'ib',on:async()=>{if(askInstall){const p=askInstall;askInstall=null;p.prompt();const c=await p.userChoice.catch(()=>null);if(c?.outcome==='accepted')box.hidden=true}else how()}},'نزّل');
+  const box=el('div',{className:'icard'},el('img',{src:'icon-180.png',alt:'',width:52,height:52}),el('div',{},el('b',{},'قهوة ٨٤'),el('small',{},'أبلكيشن على موبايلك، مجاني')),b);
+  const f=done=>{box.hidden=!!done||!(phone||askInstall)};onInstall.clear();onInstall.add(f);f();return box}
 
 function startGame(root,{questions,online,test}){
-  const show=(...k)=>root.replaceChildren(...k.filter(x=>x!=null&&x!==''));
+  const show=(...k)=>{root.replaceChildren(...k.filter(x=>x!=null&&x!==''));root.classList.toggle('ht',!!root.querySelector('.tabs'))};
+  // The tab bar is away while typing. It comes back a moment later, so it never slides under a finger that is pressing a button.
+  let typ=0;root.addEventListener('focusin',e=>{clearTimeout(typ);if(e.target.tagName==='INPUT')root.classList.add('typing')});root.addEventListener('focusout',()=>{clearTimeout(typ);typ=setTimeout(()=>root.classList.toggle('typing',document.activeElement?.tagName==='INPUT'),400)});
   let S=null,H=null,net=null,me=store.get('me',null),code=null,isHost=false,solo=false,shown='',qStart=0,mine=null,raf=0,hostSeen=0,ticker=0;
   if(!me)me={id:Math.random().toString(36).slice(2,10),n:''};
   if(!me.k){me.k=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);store.set('me',me)} // k: only the host sees it, so nobody can answer in someone else's name
@@ -156,18 +170,18 @@ function startGame(root,{questions,online,test}){
       if(!resume)code=Array.from({length:5},()=>'2345679'[Math.floor(Math.random()*7)]).join('');
       try{net=await connect(code,true)}catch(e){err=e}}
     if(err){isHost=false;S=H=null;return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية وافتح الترابيزة من جديد.')}
-    lastRx=S.rx?.k||0;    tickAt=0;if(resume)grace();ticker=setInterval(tick,250);push();solo&&next();awake()}
+    lastRx=S.rx?.k||0;if(!solo)history.pushState(null,'',location.href);tickAt=0;if(resume)grace();ticker=setInterval(tick,250);push();solo&&next();awake()}
   // ---------- player
   function onState(s){if(!s||!Array.isArray(s.ps)||(S&&(s.m<S.m||(s.m===S.m&&s.v<S.v))))return;if(!S)lastRx=s.rx?.k||0;hostSeen=Date.now();S=s;draw()}
   async function join(c){
     code=c;isHost=false;show(el('p',{className:'msg'},'بندخلك الترابيزة…'));
     try{net=await connect(c,false)}catch{return home('مقدرناش نوصل للسيرفر. جرّب شبكة تانية.')}
-    history.replaceState(null,'','#r'+c);awake();
+    history.pushState(null,'','#r'+c);awake();
     ticker=setInterval(()=>{net.send({t:'join',id:me.id,k:me.k,n:me.n});if(S?.ph==='q'&&myAns?.r===S.round&&!S.dn.includes(me.id))net.send({id:me.id,k:me.k,...myAns});const w=root.querySelector('#lost');if(w)w.hidden=Date.now()-hostSeen<14000},5000);
     // The host may be in WhatsApp sending invites, with the table paused: keep knocking instead of giving up.
     const my=net;setTimeout(()=>{if(!S&&net===my)show(el('div',{className:'card'},el('h2',{className:'pt'},`بنخبّط على ترابيزة ${ar(c)}`),el('p',{},'لسه مش سامعين رد. خلّي صاحب الترابيزة يرجع لصفحة اللعبة ويسيبها مفتوحة، وهتدخل لوحدك.'),el('p',{},'لو الرقم غلط، ارجع واكتبه تاني.'),el('button',{className:'alt',on:()=>{leave();home('',c)}},'رجوع')))},9000)}
   const act=m=>isHost?onPlayer({id:me.id,...m}):net.send({id:me.id,k:me.k,...m});
-  function leave(){clearInterval(ticker);cancelAnimationFrame(raf);net?.end();net=null;S=H=null;isHost=solo=false;shown='';store.set('host',null);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+  function leave(keep){clearInterval(ticker);cancelAnimationFrame(raf);net?.end();net=null;S=H=null;isHost=solo=false;shown='';if(!keep)store.set('host',null);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
   async function awake(){try{await navigator.wakeLock?.request('screen')}catch{}}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)awake()});
 
@@ -176,7 +190,6 @@ function startGame(root,{questions,online,test}){
   // Screen readers and keyboards follow the new screen instead of falling back to the top of the page.
   const focusOn=q=>{const e=root.querySelector(q);if(!e)return;if(e.tagName!=='BUTTON')e.tabIndex=-1;e.focus({preventScroll:true})};
   const later=(f,ms)=>timers.push(setTimeout(f,ms));
-  const html=(t,p,h,f)=>{const e=el(t,p);e.innerHTML=h;f?.(e);return e};
   const dk=(p,o={})=>html('span',{className:'dw'},drink(p?.d,o));
   const names=ps=>ps.map(p=>p.n).join(' و');
   const wheel=()=>{const d=el('div',{className:'wheel'});d.innerHTML=wheelSVG(onWheel(S));return d};
@@ -210,19 +223,50 @@ function startGame(root,{questions,online,test}){
       try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({text:t});return}
         await navigator.clipboard.writeText(t);b.textContent='اتنسخت، الزقها في أي شات';setTimeout(()=>b.textContent=label,3500)}
       catch(e){if(e?.name!=='AbortError')prompt('انسخ اللينك وابعته',url)}}},label);return b}
+  // The three tabs at the bottom. They are there on the home screens only; a match uses the whole screen.
+  let tab=['stats','how'].find(t=>t===new URLSearchParams(location.search).get('tab'))||'play';
+  const tabs=()=>el('nav',{className:'tabs','aria-label':'أقسام اللعبة'},...[['play','العب'],['stats','نتايجي'],['how','إزاي نلعب']].map(([k,n])=>html('button',{type:'button','data-t':k,'aria-current':tab===k?'page':'false',on:()=>{if(tab===k)return;const nm=root.querySelector('#pname');if(nm?.value.trim()){me.n=nm.value.trim().slice(0,14);store.set('me',me)}if(tab==='play')history.pushState(null,'',location.href);tab=k;snd.play('pick');home();window.scrollTo(0,0);root.querySelector(`.tabs [data-t=${k}]`)?.focus({preventScroll:true})}},ti(k),b=>b.append(el('span',{},n)))));
+  // Each phone keeps its own record: one line for every match and a tally for every subject.
+  function tally(){
+    const p=S?.ps?.find(x=>x.id===me.id);if(!p||solo)return;const mk=[code,S.m,S.mc||0].join('-'),k=mk+'-'+S.round;
+    if(S.ph==='rev'&&S.cat&&CATS[S.cat]&&p.st!=null&&store.get('tk','')!==k){store.set('tk',k);const c=store.get('mycat',{}),o=Array.isArray(c[S.cat])?c[S.cat]:[0,0],m=store.get('cur',{});c[S.cat]=[o[0]+(p.st===1?1:0),o[1]+1];store.set('mycat',c);store.set('cur',{k:mk,r:(m.k===mk?m.r:0)+1})}
+    if(S.ph==='end'){const h=store.get('hist',[]),m=store.get('cur',{});if(h.some(x=>x&&x.k===mk)||m.k!==mk)return;const top=Math.max(...S.ps.map(x=>x.sc));store.set('hist',[{k:mk,at:Date.now(),n:S.ps.length,rk:rankOf(p),sc:p.sc,ok:p.ok||0,r:Math.max(m.r,p.ok||0),fs:p.fs||0,w:names(S.ps.filter(x=>x.sc===top)).slice(0,60)},...h].slice(0,60))}}
+  function stats(){
+    const h=store.get('hist',[]).filter(x=>x&&x.r),c=store.get('mycat',{}),cs=KEYS.filter(k=>Array.isArray(c[k])&&c[k][1]).map(k=>[k,c[k][0],c[k][1]]).sort((a,b)=>b[1]/b[2]-a[1]/a[2]||b[2]-a[2]);
+    if(!h.length&&!cs.length)return[el('h1',{},'نتايجي'),el('div',{className:'card empty'},dk({d:2},{mood:'ok'}),el('p',{},'لسه مفيش ماتشات. أول ماتش تخلصه هيتسجل هنا: كسبت كام مرة، وإنت شاطر في إيه.')),el('button',{className:'go',on:()=>root.querySelector('.tabs [data-t=play]').click()},'يلا نلعب')];
+    const q=h.reduce((a,x)=>a+x.r,0),ok=h.reduce((a,x)=>a+x.ok,0),f=Math.min(...h.map(x=>x.fs).filter(Boolean)),t=(v,n)=>el('div',{},el('b',{},v),el('span',{},n));
+    return[el('h1',{},'نتايجي'),el('div',{className:'tiles'},t(ar(h.length),'ماتش'),t(ar(h.filter(x=>x.rk===1&&x.n>1).length),'مركز أول'),t(q?ar(Math.round(ok/q*100))+'٪':'٠٪','إجابات صح'),t(Number.isFinite(f)?sec(f):'-','أسرع إجابة')),
+      cs.length?el('div',{className:'card'},el('h2',{},'شاطر في إيه؟'),el('ul',{className:'bars'},...cs.map(([k,a,b])=>html('li',{},icon(k),l=>l.append(el('span',{},CATS[k][0]),el('i',{'aria-hidden':'true'},el('u',{style:`width:${Math.round(a/b*100)}%`})),el('small',{},`${ar(a)} من ${ar(b)}`)))))):null,
+      h.length?el('div',{className:'card'},el('h2',{},'آخر الماتشات'),el('ul',{className:'hist'},...h.slice(0,12).map(x=>el('li',{},el('b',{},x.rk===1?'الأول':'رقم '+ar(x.rk)),el('span',{},`وسط ${ar(x.n)}. المعلم: ${x.w}`),el('small',{},`${ar(x.sc)} نقطة، `+new Date(x.at).toLocaleDateString('ar-EG',{day:'numeric',month:'long'})))))):null]}
+  const howTo=()=>[el('h1',{},'إزاي نلعب'),el('div',{className:'card'},el('ol',{className:'how big1'},...['واحد بس يفتح ترابيزة، ويبعت الدعوة على الجروب. من ٢ لـ١٥ لاعب، وكل واحد من موبايله.','اللي يدخل بدري يختار مشروبه الأول.','صاحب الترابيزة يختار مجالات العجلة: كله، أو اللي يعجبكم بس.','كل واحد يلف العجلة في دوره، والسؤال بيطلع للكل في نفس اللحظة. معاكم ٢٠ ثانية.','الصح بـ١٠٠ نقطة، وكل ما تجاوب أسرع تاخد لحد ١٠٠ كمان.','الأخير في النقط عليه حساب المشاريب.'].map(t=>el('li',{},t)))),
+    el('div',{className:'card'},el('h2',{},'لو النت قطع'),el('p',{},'افتح اللعبة تاني وهترجع لنفس الماتش. بس صاحب الترابيزة يسيب موبايله مفتوح على اللعبة، لأن موبايله هو اللي بيديرها.')),
+    el('div',{className:'card'},el('h2',{},'منزّلها على الآيفون؟'),el('p',{},'لينك الدعوة بيفتح في Safari مش في الأبلكيشن. افتح القهوة من على الشاشة، واكتب رقم الترابيزة اللي في الدعوة.')),
+    el('p',{className:'cred'},`${ar(questions.length)} سؤال. `,el('a',{href:'credits.html'},'أصحاب صور المشاريب'))];
+  // The phone's back button. At a table it asks first; a host who goes out can come back to the same match.
+  let sure=false;
+  addEventListener('popstate',()=>{
+    if(S||net){
+      const o=/^#r(\d{5})$/.exec(location.hash),other=o&&o[1]!==code?location.hash:null,playing=S&&S.ph!=='lobby'&&S.ph!=='end';
+      const yes=sure||confirm(other?'دي دعوة لترابيزة تانية. تسيب الترابيزة دي وتروح لها؟':isHost&&playing?'لو خرجت الماتش هيقف عند الكل لحد ما ترجع. تخرج؟':'تسيب الترابيزة وتخرج؟');
+      if(yes){leave(isHost&&playing&&!sure);sure=false;if(other)history.replaceState(null,'',other);tab='play';home()}
+      else history.pushState(null,'',isHost?location.pathname+location.search:'#r'+code)}
+    else if(tab!=='play'&&root.querySelector('.tabs')){tab='play';home()}});
+  const goHome=()=>{sure=true;history.back();setTimeout(()=>{if(sure){sure=false;leave();home()}},500)};
   function home(err,typed){
+    if(err)tab='play';
+    if(tab!=='play'){timers.forEach(clearTimeout);shown='';show(...(tab==='stats'?stats():howTo()),tabs());return}
     timers.forEach(clearTimeout);shown='';const m=/^#r(\d{5})$/.exec(location.hash),old=store.get('host',null),res=online&&old&&old.S&&Date.now()-old.at<3*3600e3;
     const rounds=el('select',{id:'rounds'},...[10,15,25,40].map(n=>el('option',{value:n,selected:n==store.get('rounds',15)},ar(n)+' سؤال')));
     const go=f=>()=>{if(takeName()){snd.play('pick');store.set('rounds',+rounds.value);f()}};
     const codeIn=el('input',{id:'rcode',inputMode:'numeric',maxLength:5,value:m?m[1]:typed||'',placeholder:'٥ أرقام'});
     show(el('h1',{className:'vh'},'قهوة ٨٤'),html('div',{className:'hero'},scene()),sndBtn(),el('p',{className:'sub'},'كورة وأفلام وحكايات وسياسة. أسرع إجابة صح تكسب أكتر، والأخير عليه الحساب.'),
-      err?el('p',{className:'err',role:'alert'},err):null,
+      err?el('p',{className:'err',role:'alert'},err):null,m?null:installCard(),
       el('div',{className:'card stack2'},nameField(),
         m&&online?el('button',{on:go(()=>join(m[1]))},'ادخل الترابيزة '+ar(m[1])):null,
         res?el('button',{on:go(()=>host(old))},old.S.ph==='end'?'ارجع لنتيجة الماتش':'كمّل الماتش اللي كان مفتوح'):null,
         el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rounds'},'عدد الأسئلة'),rounds),
           online?el('button',{className:m?'alt':'',on:go(()=>host())},'افتح ترابيزة'):null),
-        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),sendBtn('ابعت اللعبة لحد','قهوة ٨٤، لعبة أسئلة للشلة: كورة وأفلام وأغاني وسياسة. جرّبها من هنا:',location.origin+location.pathname,'inst go'),installBtn(),el('p',{className:'cred'},el('a',{href:'credits.html'},'أصحاب صور المشاريب')))}
+        online&&!m?el('div',{className:'row'},el('div',{},el('label',{htmlFor:'rcode'},'معاك رقم ترابيزة؟'),codeIn),el('button',{className:'alt',on:go(()=>{const c=codeIn.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();/^\d{5}$/.test(c)?join(c):codeIn.focus()})},'ادخل')):null),sendBtn('ابعت اللعبة لحد','قهوة ٨٤، لعبة أسئلة للشلة: كورة وأفلام وأغاني وسياسة. جرّبها من هنا:',location.origin+location.pathname,'inst go'),m?installCard():null,tabs())}
 
   const ranked=k=>[...S.ps].map((p,i)=>[p,i]).sort((a,b)=>k(b[0])-k(a[0])||a[1]-b[1]).map(x=>x[0]);
   const rankOf=p=>1+S.ps.filter(x=>x.sc>p.sc).length;
@@ -261,7 +305,7 @@ function startGame(root,{questions,online,test}){
     const offs=S.ps.map(p=>p.off||0).join(),pj=JSON.stringify(S.ps),key=S.ph==='lobby'?'lobby'+pj:[S.m,S.ph,S.round,S.turn,joined].join();
     if(key===shown){if(S.ph==='lobby'){if(catOf!==known(S.cats).join())catRefresh()}else if(S.ph==='q')tray();else if((S.ph==='turn'||S.ph==='spin')&&pj!==boardOf){boardOf=pj;root.querySelector('.bd')?.replaceWith(board())}else if(S.ph==='rev'&&offs!==offOf){offOf=offs;root.querySelector('.bd')?.replaceWith(board(false,true))}return}offOf=offs;
     boardOf=pj;
-    const was=shown;shown=key;cancelAnimationFrame(raf);if(S.ph!=='lobby'||!was.startsWith('lobby')){timers.forEach(clearTimeout);timers=[]}
+    const was=shown;shown=key;tally();cancelAnimationFrame(raf);if(S.ph!=='lobby'||!was.startsWith('lobby')){timers.forEach(clearTimeout);timers=[]}
     if(!joined&&!isHost&&S.ps.length>=MAX){show(el('p',{className:'msg'},'الترابيزة كملت ١٥ لاعب.'));return}
     if(S.ph==='lobby'){
       const n0=+root.dataset.seats||0;if(n0&&S.ps.length>n0)snd.play('join');root.dataset.seats=S.ps.length;
@@ -319,9 +363,9 @@ function startGame(root,{questions,online,test}){
     const u=S.ps.filter(p=>p.wr).sort((x,y)=>y.wr-x.wr)[0];if(u&&u.wr>1)a.push([u,'مستعجل دايمًا',`${ar(u.wr)} إجابات غلط`]);return a}
   function ending(){
     const ps=ranked(p=>p.sc),hi=ps[0].sc,w=ps.filter(p=>p.sc===hi),lo=losers(),mineP=S.ps.find(p=>p.id===me.id);
-    const again=isHost?el('button',{className:'go',on:()=>{if(solo){S=null;host();return}S.ps=S.ps.filter(live).map(p=>({id:p.id,n:p.n,d:p.d,sc:0,ok:0}));Object.assign(S,{ph:'lobby',round:0,turn:-1,rev:null,q:null,rx:null,dn:[]});H.groups=[];H.ans={};push()}},solo?'العب تاني':'ماتش تاني بنفس الشلة'):'';
+    const again=isHost?el('button',{className:'go',on:()=>{if(solo){S=null;host();return}S.ps=S.ps.filter(live).map(p=>({id:p.id,n:p.n,d:p.d,sc:0,ok:0}));Object.assign(S,{ph:'lobby',mc:(S.mc||0)+1,round:0,turn:-1,rev:null,q:null,rx:null,dn:[]});H.groups=[];H.ans={};push()}},solo?'العب تاني':'ماتش تاني بنفس الشلة'):'';
     const fl=isHost&&Object.keys(store.get('flag',{})).length?el('button',{className:'flag',on:async e=>{const b=e.currentTarget,t='أسئلة اتبلّغ عنها في قهوة ٨٤:\n'+Object.entries(store.get('flag',{})).map(([i,q])=>q+' ['+i+']').join('\n');try{await navigator.clipboard.writeText(t);b.textContent='اتنسخت'}catch{prompt('انسخ من هنا',t)}}},`انسخ الأسئلة اللي اتبلّغ عنها (${ar(Object.keys(store.get('flag',{})).length)})`):'';
-    const back=el('button',{className:'alt go',on:()=>{leave();home()}},'رجوع للبداية');
+    const back=el('button',{className:'alt go',on:goHome},'رجوع للبداية');
     if(solo){const r=mineP.ok/S.rounds;show(el('div',{className:'win solo'},dk(mineP,{mood:r>=.5?'wow':'sad'}),el('div',{className:'big'},ar(hi)+' نقطة'),el('div',{},`${ar(mineP.ok)} صح من ${ar(S.rounds)}. `+(r>=.8?'إنت اللي بتعمل الأسئلة ولا إيه؟':r>=.5?'مستواك يشرّف الترابيزة.':'محتاج كوباية تانية وتركيز.'))),again,fl,back);snd.play(r>=.5?'win':'wrong');if(r>=.5)burst(50,.35);return}
     const step=(p,i)=>p?el('li',{className:'p'+(i+1)},el('span',{className:'pd'},dk(p,{mood:i?'ok':'wow'})),el('b',{},p.n),el('div',{className:'blk'},el('span',{className:'big'},ar(rankOf(p))),el('span',{},ar(p.sc)))):'';
     const aw=awards();
